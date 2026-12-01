@@ -720,7 +720,7 @@ window.addEventListener("click", e => {
     }
     case "v15-recall": { stop(); if (!b) break; hush(); Dict.begin(); memRecall(b); break; }
     case "v15-quiz": { stop(); if (!b) break; hush(); b.r.ph = "quiz"; saveSess(); render(); break; }
-    case "v15-reply": { stop(); if (!b) break; hush(); Dict.begin(); negoReply(b); break; }
+    case "v15-reply": { stop(); if (!b || b.r.busy) break; hush(); b.r.busy = true; Dict.begin(); negoReply(b).finally(() => { b.r.busy = false; }); break; }
     case "v15-voice": { stop(); pref.set("v15voice", bt.dataset.v); hush(); render(); coachSay([{ text: "Voici ma voix. Je serai votre coach." }]); break; }
   }
 }, true);

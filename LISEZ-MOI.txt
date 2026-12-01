@@ -123,3 +123,23 @@ votre téléphone ou votre ordinateur.
      joué par Claude (méthode de Harvard).
    · Hors de Claude, l'application fonctionne avec des contenus intégrés et une
      correction automatique plus simple.
+
+11. VERSION 16 : AUDIT ARENA (4 auditeurs, 1 juge)
+   · Une seule voix : les anciennes voix enregistrées ne jouent plus pendant la séance ;
+     seule la voix du coach parle, une phrase à la fois.
+   · La caméra ne s'allume qu'au moment d'une prise filmée, après « Me filmer » ; la scène
+     affiche le sujet et les parties, et l'enregistrement commence quand vous touchez
+     « Je commence ». Ailleurs, seul le micro écoute. Plus de vignette caméra.
+   · Respiration : la vidéo 4-4-8 ; si elle ne se charge pas, un cercle guide au même
+     rythme 4-4-8 (inspirez 4, bloquez 4, soufflez 8).
+   · La Forge : vos 15 virelangues, par phases, 10 par jour (3 en express), crayon entre
+     les dents : 2 fois avec, 1 fois sans.
+   · Mots du jour, à chaque séance : 3 mots de votre liste de 30, puis un quiz avec les mots
+     à réviser (révision espacée : 1, 2, 4, 7, 15, 30 jours).
+   · La vidéo du maître revient chaque jour (2 minutes), juste avant les blocs.
+   · Chaque bloc annonce en 3 lignes ce que vous allez faire ; boutons explicites :
+     « Me filmer », « Parler », « Voir les mots », « Je récite ».
+   · Nouveaux contenus : leadership (le « nous »), la technique du pont (ABC) pour les
+     questions hostiles, deux connecteurs logiques par séance, une réponse modèle pour
+     chaque question d'entretien, improvisation et agilité.
+   · Durées : séance complète 29 min 50 au plus (échauffement 8 min 40) ; express 9 min 50.
