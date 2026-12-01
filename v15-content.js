@@ -17,7 +17,7 @@ const M = {
       ["Position", "La position redite, plus forte, avec ce que vous demandez.", "« C’est pourquoi… »"]
     ],
     end: "Finissez sur la position, jamais sur l’exemple. Puis silence.",
-    lit: "Barbara Minto, « Le principe de la pyramide » (1987) : la conclusion d’abord. L’auditoire retient surtout le début et la fin (effet de primauté et de récence, Murdock, 1962)."
+    lit: "Barbara Minto, « Le principe de la pyramide » (méthode conçue en 1978, livre publié en 1987) : la conclusion d’abord. L’auditoire retient surtout le début et la fin (effet de primauté et de récence, Murdock, 1962)."
   },
   psa: {
     t: "Problème · Solution · Action", long: "Accroche · Problème · Causes · Solution · Vision · Appel", sec: 90,
@@ -62,12 +62,18 @@ const M = {
 };
 // L'entretien d'embauche : chaque question appelle une méthode
 const ENTRETIEN = [
-  { q: "Présentez-vous.", m: "ppf", t: "Présent · Passé · Futur", sec: 90, parts: [["Présent", "Qui vous êtes, votre poste, un résultat chiffré.", "« Je suis agronome, et j’ai… »"], ["Passé", "Deux étapes qui expliquent votre parcours.", "« Avant cela… »"], ["Futur", "Pourquoi ce poste est la suite logique.", "« Aujourd’hui, je veux… »"]], end: "Finissez sur le poste visé, pas sur le passé." },
-  { q: "Pourquoi vous, et personne d’autre ?", m: "prep" },
-  { q: "Pourquoi avez-vous postulé ?", m: "psa", t: "Leur défi · Mon apport · Mes 90 jours", sec: 75, parts: [["Leur défi", "Le défi de l’organisation, montré que vous l’avez compris.", "« Votre programme doit… »"], ["Mon apport", "Ce que vous apportez de rare, avec une preuve.", "« J’apporte… La preuve : … »"], ["Mes 90 jours", "Ce que vous ferez concrètement en arrivant.", "« Dans mes trois premiers mois… »"]], end: "Terminez par votre envie, en une phrase." },
-  { q: "Parlez-moi d’un échec.", m: "recit" },
-  { q: "Vous manquez d’expérience dans ce domaine.", m: "tas" },
-  { q: "Quel est votre principal défaut ?", m: "tas" }
+  { q: "Présentez-vous.", m: "ppf", t: "Présent · Passé · Futur", sec: 90, parts: [["Présent", "Qui vous êtes, votre poste, un résultat concret.", "« Je suis agronome, et j’ai… »"], ["Passé", "Deux étapes qui expliquent votre parcours.", "« Avant cela… »"], ["Futur", "Pourquoi ce poste est la suite logique.", "« Aujourd’hui, je veux… »"]], end: "Finissez sur le poste visé, pas sur le passé.",
+    g: ["Je suis agronome, spécialiste de la sécurité alimentaire au Sahel : je conçois et je pilote des programmes qui aident les familles rurales à produire et à vendre.", "J’ai commencé sur le terrain, au plus près des coopératives, puis j’ai coordonné des projets avec des bailleurs internationaux, du diagnostic jusqu’au rapport final.", "Aujourd’hui, je veux mettre cette double expérience, terrain et pilotage, au service de votre programme."] },
+  { q: "Pourquoi vous, et personne d’autre ?", m: "prep",
+    g: ["Parce que je réunis ce qui est rare : la connaissance intime du terrain sahélien et la rigueur du pilotage de projet.", "Votre poste exige de convaincre à la fois des communautés et des bailleurs, et c’est exactement ce que je fais au quotidien.", "Sur mon dernier projet, j’ai obtenu l’adhésion des comités villageois tout en respectant chaque échéance du bailleur.", "C’est pourquoi je suis la personne qui fera avancer votre programme dès les premières semaines."] },
+  { q: "Pourquoi avez-vous postulé ?", m: "psa", t: "Leur défi · Mon apport · Mes 90 jours", sec: 75, parts: [["Leur défi", "Le défi de l’organisation, montré que vous l’avez compris.", "« Votre programme doit… »"], ["Mon apport", "Ce que vous apportez de rare, avec une preuve.", "« J’apporte… La preuve : … »"], ["Mes 90 jours", "Ce que vous ferez concrètement en arrivant.", "« Dans mes trois premiers mois… »"]], end: "Terminez par votre envie, en une phrase.",
+    g: ["Votre programme doit montrer des résultats durables dans des zones où l’insécurité complique tout.", "J’apporte une expérience de terrain dans ce contexte et une méthode de suivi qui rend les résultats visibles pour les bailleurs.", "Dans mes trois premiers mois, je rencontrerai chaque partenaire, je reverrai le cadre de suivi et je proposerai trois ajustements concrets."] },
+  { q: "Parlez-moi d’un échec.", m: "recit",
+    g: ["Sur un de mes premiers projets de maraîchage, la récolte s’annonçait excellente.", "Au moment de la vente, les prix se sont effondrés sur le marché local.", "Nous avions tout pensé pour la production, rien pour la commercialisation.", "J’ai reconstruit le projet en partant des acheteurs : contrats avec des commerçants et stockage pour vendre plus tard.", "Depuis, je commence chaque projet agricole par le marché, pas par le champ."] },
+  { q: "Vous manquez d’expérience dans ce domaine.", m: "tas",
+    g: ["Est-ce que mon parcours me prépare vraiment à ce poste ?", "Il est vrai que je n’ai pas occupé exactement cette fonction.", "Certes, mais les compétences clés sont les mêmes : piloter, convaincre, rendre des comptes, et je les exerce depuis des années.", "En réalité, la vraie question est la capacité d’apprendre vite dans un contexte difficile : c’est ce que mon parcours démontre.", "C’est pourquoi je vous propose de juger sur mes trois premiers mois."] },
+  { q: "Quel est votre principal défaut ?", m: "tas",
+    g: ["Quel est le défaut qui pourrait me freiner dans ce poste ?", "J’ai tendance à vouloir tout vérifier moi-même.", "Certes, cela retarde parfois les décisions ; mais cela m’a évité des erreurs coûteuses.", "J’ai appris à déléguer avec des points de contrôle clairs : je garde l’exigence sans freiner l’équipe.", "C’est pourquoi ce défaut est devenu une méthode de travail."] }
 ];
 const ENTRETIEN_LIT = "Les entretiens structurés prédisent mieux la réussite que les entretiens libres (Schmidt et Hunter, 1998) : le recruteur attend une réponse structurée et des preuves. La méthode STAR (Situation, Tâche, Action, Résultat) est la version recruteur du récit.";
 
@@ -83,9 +89,10 @@ const SK = {
   corps: { t: "CORPS ET REGARD", ic: "🧍🏾", c: "corps", lit: "Goldin-Meadow et Alibali, Annual Review of Psychology (2013) : les gestes ne décorent pas la parole, ils aident à penser et à se faire comprendre." },
   nego: { t: "NÉGOCIATION", ic: "🤝", c: "nego", lit: "Fisher et Ury, « Getting to Yes » (Harvard, 1981) : séparer les personnes du problème, négocier sur les intérêts et non sur les positions, inventer des options, s’appuyer sur des critères objectifs." },
   voix: { t: "VOIX ET SILENCES", ic: "🎙️", c: "verbal", lit: "Niebuhr et al., Computers in Human Behavior (2016) : les orateurs jugés charismatiques varient davantage leur hauteur de voix et marquent des pauses nettes." },
-  impro: { t: "IMPROVISATION", ic: "⚡", c: "impro", lit: "Improviser n’est pas inventer sans plan : c’est appliquer un plan simple très vite. L’idée maîtresse d’abord, puis trois points (principe de la pyramide, Minto)." },
+  leadership: { t: "LEADERSHIP", ic: "🧭", c: "leadership", lit: "Steffens et Haslam, PLoS ONE (2013) : aux élections australiennes, les vainqueurs employaient nettement plus le « nous » que leurs adversaires. Le leader parle au nom du groupe." },
+  impro: { t: "IMPROVISATION · AGILITÉ", ic: "⚡", c: "impro", lit: "Improviser n’est pas inventer sans plan : c’est appliquer un plan simple très vite. L’idée maîtresse d’abord, puis trois points (principe de la pyramide, Minto)." },
   attention: { t: "ATTENTION", ic: "🎯", c: "concentration", lit: "Tâche n-back (Jaeggi et al., PNAS, 2008) : elle entraîne la mémoire de travail. Les méta-analyses (Melby-Lervåg et Hulme, 2013 et 2016) montrent surtout des progrès sur des tâches proches : on l’utilise ici comme échauffement de la concentration, sans promesse miracle." },
-  trac: { t: "TRAC SOUS PRESSION", ic: "🔥", c: "pression", lit: "Brooks, Journal of Experimental Psychology (2014) : se dire « je suis enthousiaste » plutôt que « je me calme » améliore la performance à l’oral. Balban et al., Cell Reports Medicine (2023) : le soupir physiologique (double inspiration, longue expiration) apaise vite." },
+  trac: { t: "TRAC SOUS PRESSION", ic: "🔥", c: "pression", lit: "Brooks, Journal of Experimental Psychology (2014) : se dire « je suis enthousiaste » plutôt que « je me calme » améliore la performance à l’oral. Balban et al., Cell Reports Medicine (2023) : cinq minutes par jour de soupir physiologique (double inspiration, longue expiration) pendant un mois ont amélioré l’humeur. La technique du pont (reconnaître, faire le pont, communiquer) permet de répondre sans esquiver." },
   rappel: { t: "RAPPEL DE LA SEMAINE", ic: "🔁", c: "memoire", lit: "Effet de test (Roediger et Karpicke, 2006) et répétition espacée : retrouver de mémoire, à quelques jours d’intervalle, est la façon la plus sûre de retenir." }
 };
 // Le planning de la semaine : une méthode et deux compétences par séance
@@ -96,6 +103,15 @@ const WEEK_PLAN = {
   4: [["methode", "tas"], ["impro"], ["attention"]],
   5: [["entretien"], ["trac"], ["rappel"]]
 };
+// Une semaine sur deux, d'autres compétences prennent le relais
+const WEEK_PLAN_B = {
+  1: [["methode", "prep"], ["leadership"], ["vocab"]],
+  2: [["methode", "psa"], ["corps"], ["culture"]],
+  3: [["methode", "recit"], ["nego"], ["voix"]],
+  4: [["methode", "tas"], ["impro"], ["memoire"]],
+  5: [["entretien"], ["trac"], ["rappel"]]
+};
+const LEAD_SUBJ = ["Votre équipe est découragée après l’annulation d’un financement : remobilisez-la.", "Vous lancez un nouveau programme avec des partenaires qui ne se connaissent pas.", "Après une erreur collective, vous devez restaurer la confiance de l’équipe.", "Vous annoncez à l’équipe un changement de méthode difficile mais nécessaire.", "Vous ouvrez l’atelier annuel de votre projet devant 40 personnes."];
 
 // ---------------------------------------------------------------------
 // SUJETS ET GUIDES DE SECOURS (Claude les génère d'ordinaire)
@@ -258,5 +274,5 @@ const CORPS_SUBJ = ["Pourquoi l’eau est la première infrastructure", "Ce que 
 const IMPRO = ["La pluie", "Le téléphone portable", "Le baobab", "La confiance", "Le marché", "L’argent", "La frontière", "Le silence", "La route", "L’école", "Le pain", "La lenteur", "Le courage", "La nuit", "L’héritage", "Le football", "Le sable", "Le pouvoir", "La patience", "L’avenir"];
 const HOSTILE = ["Votre projet a coûté cher pour peu de résultats. Pourquoi continuer ?", "Vous êtes trop jeune pour diriger cette équipe, non ?", "Les ONG vivent de la misère qu’elles prétendent combattre. Qu’en dites-vous ?", "Pourquoi devrait-on vous croire, cette fois ?", "Vous n’avez jamais cultivé un champ de votre vie, si ?", "Votre chiffre est faux. D’où le sortez-vous ?", "Franchement, qu’avez-vous accompli de concret ?", "Pourquoi ne pas laisser faire le marché ?"];
 
-return { M, ENTRETIEN, ENTRETIEN_LIT, SK, WEEK_PLAN, SUBJ, POSTE, WORDS, CULT, NOUNS, ROOMS, VOICE, NEGO, CORPS, CORPS_SUBJ, IMPRO, HOSTILE };
+return { WEEK_PLAN_B, LEAD_SUBJ, M, ENTRETIEN, ENTRETIEN_LIT, SK, WEEK_PLAN, SUBJ, POSTE, WORDS, CULT, NOUNS, ROOMS, VOICE, NEGO, CORPS, CORPS_SUBJ, IMPRO, HOSTILE };
 })();

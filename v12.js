@@ -213,7 +213,7 @@ async function evalMots3(P, res) {
 // 3. LES CARTES : consigne parlée, bouton Réécouter, évaluation différée
 // =====================================================================
 const line = t => '<p class="cx-l">' + esc(t) + '</p>', ttl = t => '<h2 class="cx-t">' + esc(t) + '</h2>';
-const done = (t) => '<div class="v12-done">✓ ' + esc(t) + '<span>Évaluation au débrief, en fin de séance.</span></div>';
+const done = (t) => '<div class="v12-done">✓ ' + esc(t) + '<span>Résultat au bilan, en fin de séance.</span></div>';
 const consBox = (k, extra) => { const c = X.C[k]; if (!c) return ""; return '<div class="v12-consigne"><div class="eyebrow">Consigne</div><p><b>' + esc(c.what) + '</b> ' + esc(c.why) + '</p><p>' + esc(c.how) + (extra ? " " + esc(extra) : "") + '</p>' + (c.ex ? '<p class="small muted">' + esc(c.ex) + '</p>' : "") + '</div>'; };
 const brief = (k, extra) => { const c = X.C[k]; return { t: c.what, text: c.how + (extra ? " " + extra : "") + (c.ex ? " " + c.ex : ""), say: full(c) + (extra ? " " + extra : "") }; };
 

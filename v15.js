@@ -50,14 +50,13 @@ if (SS) {
       .catch(e => {
         if (g !== ttsGen) return;
         const code = e && e.code;
-        if (code === "not_granted" || code === "unavailable") C.ttsOff = true;
-        if (code === "stopped") { fire(last, "error"); return; }
-        us.forEach(u => nSpeak(u)); // repli : voix de l'appareil
+        if (code === "unavailable") { C.ttsOff = true; us.forEach(u => nSpeak(u)); return; } // repli : voix de l'appareil, seulement si la voix Claude n'existe pas
+        fire(last, code === "stopped" ? "error" : "end"); // sinon : silence, le texte reste à l'écran
       });
   };
   SS.cancel = function () {
     nCancel(); const g = ++ttsGen;
-    queueMicrotask(() => { if (!batch && g === ttsGen && C.tts && C.ttsBusy) C.tts.stop().catch(() => { }); });
+    queueMicrotask(() => { if (!batch && g === ttsGen && C.tts) C.tts.stop().catch(() => { }); });
   };
 }
 // Le coach parle par lignes, avec le surlignage de la ligne lue
@@ -68,10 +67,11 @@ function coachSay(lines, onend) {
   if (!lines.length || !VOICE_ON()) { if (onend) onend(); return; }
   try { V9.Flow && V9.Flow.cancel(); } catch (e) { }
   const end = () => { if (tok === sayTok) { hl(null); if (onend) onend(); } };
+  try { Voice.stop(true); } catch (e) { }
   if (claudeVoice()) {
     try { SS && SS.cancel(); } catch (e) { }
     ttsGen++;
-    C.tts.speak(lines.map(l => ({ text: String(l.text).slice(0, 1990), id: l.id || undefined })), { voice: voiceName() }).then(end).catch(e => { if (e && e.code === "stopped") { hl(null); return; } if (e && (e.code === "not_granted" || e.code === "unavailable")) C.ttsOff = true; device(0); });
+    C.tts.speak(lines.map(l => ({ text: String(l.text).slice(0, 1990), id: l.id || undefined })), { voice: voiceName() }).then(end).catch(e => { const code = e && e.code; if (code === "unavailable") { C.ttsOff = true; device(0); return; } end(); });
     return;
   }
   const device = i => { if (tok !== sayTok) return; if (i >= lines.length) return end(); hl(lines[i].id); TTS.speak(lines[i].text, 1, () => setTimeout(() => device(i + 1), 120)); };
@@ -105,8 +105,16 @@ Run.stop = function (silent, keepRec) { const was = this.on, k = String(this.key
 const canVideo = () => V9.camAllowedHere() && Studio.ok() && Studio.stream && Studio.stream.getVideoTracks().length > 0;
 // Enregistrer une réponse : vidéo, audio ou dictée seule, selon l'appareil
 async function REC(o) {
-  if (o.video && !Studio.ok() && V9.camAllowedHere()) { try { await Studio.open(); } catch (e) { } }
+  S.v16 = S.v16 || {};
+  if (o.video && V9.camAllowedHere()) {
+    // Une prise filmée : on ouvre la caméra maintenant, et seulement maintenant
+    if (Studio.ok() && !canVideo()) { try { Studio.shut(); } catch (e) { } }
+    S.v16.audioOnly = false;
+    if (!Studio.ok()) { try { await Studio.open(); } catch (e) { } }
+  } else if (!Studio.ok()) { S.v16.audioOnly = true; try { await Studio.open(); } catch (e) { } }
   const mode = o.video && canVideo() ? "video" : Studio.ok() ? "audio" : "dict";
+  if (!o.lab) o.lab = o.title || "Parlez";
+  if (!o.txt && o.subj) o.txt = o.subj + (o.parts && o.parts.length ? " · " + o.parts.join(" → ") : "");
   if (mode === "video") {
     const id = o.id, r = R(id); r.media = null; r.text = null; r.grid = null;
     V9.v15rs = { subj: o.subj || "", parts: o.parts || [] };
@@ -118,12 +126,14 @@ async function REC(o) {
     if (RS._v15stop) { const t1 = Date.now(); while (!r.media && Date.now() - t1 < 20000) await wait(300); }
     if (!r.media) return { cancelled: true };
     const t0 = Date.now(), needBody = !!o.body;
-    while (Date.now() - t0 < 120000) {
+    while (Date.now() - t0 < (nWords(dt) >= 4 ? 20000 : 90000)) {
       if (r.media.status === "ok") break;
       if (nWords(dt) >= 4 && (!needBody || r.media.body)) break;
       await wait(400);
     }
     const md = r.media || {};
+    // La prise est faite : la caméra s'éteint (le micro se rouvrira seul au besoin)
+    setTimeout(() => { try { if (!RS.on) { Studio.shut(); S.v16.audioOnly = true; } } catch (e) { } }, 1500);
     return { text: nWords(dt) >= 4 ? dt : (r.text || dt || ""), m: md.audio || null, body: md.body || null, grid: r.grid || null, mode };
   }
   const segs = o.segs || [{ kind: "dire", lab: o.lab, txt: o.txt || "", sec: o.sec }];
@@ -150,16 +160,20 @@ async function ask(prompt, tier) {
     return await Promise.race([C.sample.json(prompt, { modelTier: tier || "quick", cache: false }), wait(tier === "default" ? 150000 : 40000).then(() => { throw new Error("timeout"); })]);
   } catch (e) { if (e && e.code === "not_granted") C.sampleOff = true; throw e; }
 }
-const FB_SCHEMA = '{"score": entier de 0 à 10, "verdict": "une phrase", "parties": [{"n": "nom de la partie", "ok": true ou false, "note": "8 mots max"}], "force": "ce qui marche, une phrase", "corriger": "LA correction prioritaire, une phrase concrète", "dites": "une phrase modèle améliorée que l’orateur aurait pu dire, tirée de son propre discours", "dire": "ce que le coach dit à voix haute : 45 mots maximum, tutoiement interdit, chaleureux et précis"}';
+const FB_SCHEMA = '{"score": entier de 0 à 10, "verdict": "une phrase", "parties": [{"n": "nom de la partie", "ok": true ou false, "note": "8 mots max"}], "appliquee": true ou false (deuxième tentative seulement), "force": "ce qui marche, une phrase", "corriger": "LA correction prioritaire, une phrase concrète", "dites": "une phrase modèle améliorée que l’orateur aurait pu dire, tirée de son propre discours", "dire": "ce que le coach dit à voix haute : 45 mots maximum, tutoiement interdit, chaleureux et précis"}';
 async function coachFeedback(b, text, extra, second) {
   const ctx = b.spec.fbCtx(b), parts = (b.spec.parts ? b.spec.parts(b) : []).map(p => p[0]);
-  const prompt = "Tu es un coach de prise de parole francophone de très haut niveau. " + PROFIL + "\n\nExercice : " + ctx + "\n" + (parts.length ? "Parties attendues, dans l’ordre : " + parts.join(", ") + ".\n" : "") + (extra ? "Mesures : " + extra + "\n" : "") + (second ? "C’est la DEUXIÈME tentative ; la correction demandée était : « " + second + " ». Dis s’il l’a appliquée.\n" : "") +
+  const pd = (b.spec.parts ? b.spec.parts(b) : []).map(p => p[0] + (p[1] ? " (" + p[1] + ")" : "")).join(" ; ");
+  const prompt = "Tu es un coach de prise de parole francophone de très haut niveau. " + PROFIL + "\n\nExercice : " + ctx + "\n" + (pd ? "Parties attendues, dans l’ordre : " + pd + ".\n" : "") + (extra ? "Mesures : " + extra + "\n" : "") +
+    "Barème du score sur 10 : parties présentes et claires (jusqu’à 5), conclusion nette conforme à la méthode (2), débit, pauses et absence de « euh » d’après les mesures (2), précision et force du vocabulaire (1).\n" +
+    (second ? "C’est la DEUXIÈME tentative. Première tentative : « " + String(b.r.t1 || "").slice(0, 1500) + " ». La correction demandée était : « " + second + " ». Indique dans \"appliquee\" si elle a été appliquée.\n" : "") +
     "\nTranscription de ce qu’il a dit (reconnaissance vocale, ignore les petites fautes de transcription) :\n« " + String(text || "").slice(0, 4000) + " »\n\nÉvalue selon la méthode. Sois concret : cite ses mots. Réponds UNIQUEMENT en JSON valide, en français : " + FB_SCHEMA;
   const j = await ask(prompt, "quick");
   if (!j || typeof j !== "object") throw new Error("json");
   j.score = clamp(Math.round(Number(j.score) || 0), 0, 10);
   j.parties = Array.isArray(j.parties) ? j.parties.slice(0, 8).map(p => ({ n: String(p.n || ""), ok: !!p.ok, note: String(p.note || "") })) : [];
   ["verdict", "force", "corriger", "dites", "dire"].forEach(k => j[k] = String(j[k] || ""));
+  if (second) j.appliquee = !!j.appliquee;
   return j;
 }
 // Repli sans IA : repérage des parties par leurs mots de liaison, durée, hésitations
@@ -187,16 +201,19 @@ async function feedback(b, text, extra, second) {
 // 4. LE CONTENU DU JOUR (préparé par Claude pendant l'échauffement)
 // =====================================================================
 const dayOf = c => clamp(Number(c.info.pack.d) || 1, 1, 5);
-const plan = c => (c.express ? [K.WEEK_PLAN[dayOf(c)][0]] : K.WEEK_PLAN[dayOf(c)]);
+const qOrder = wk => [0, 1, 2, 0, 1, 2, 3, 4, 5, 0, 1, 2][(wk - 1) % 12];
+const weekPlan = c => { const wk = WEEK.n || 1, P = K.WEEK_PLAN[dayOf(c)]; return wk % 2 === 0 && K.WEEK_PLAN_B && K.WEEK_PLAN_B[dayOf(c)] ? K.WEEK_PLAN_B[dayOf(c)] : P; };
+const plan = c => (c.express ? [weekPlan(c)[(c.n || 0) % 3]] : weekPlan(c));
 function fallbackContent(c) {
   const n = c.n || 1, wk = WEEK.n || 1, P = P15(), out = {};
   plan(c).forEach(([kind, m]) => {
     if (kind === "methode") { const s = K.SUBJ[m][(wk - 1) % K.SUBJ[m].length]; out.methode = { m, sujet: s.s, guide: s.g }; }
-    if (kind === "entretien") { const qi = (wk - 1) % K.ENTRETIEN.length; const E = K.ENTRETIEN[qi], m = E.m === "ppf" ? null : E.m; out.entretien = { qi, guide: m ? K.SUBJ[m][(wk) % K.SUBJ[m].length].g : ["Je suis agronome, spécialiste de la sécurité alimentaire au Sahel, et j’ai conduit des programmes auprès de milliers de familles.", "J’ai commencé sur le terrain, dans les coopératives, puis j’ai coordonné des projets avec des bailleurs internationaux.", "Aujourd’hui, je veux mettre cette double expérience au service de votre programme."] }; }
-    if (kind === "vocab") { const seen = new Set(P.words.map(x => x.m)); const pool = K.WORDS.filter(x => !seen.has(x[0])); const src = pool.length >= 3 ? pool : K.WORDS; out.vocab = { mots: pickN(src, 3, n, 31).map(i => ({ m: src[i][0], def: src[i][1], ex: src[i][2] })) }; }
+    if (kind === "entretien") { const qi = qOrder(wk); out.entretien = { qi, guide: K.ENTRETIEN[qi].g }; }
+    if (kind === "vocab") out.vocab = { mots: (V9.motsDuJour ? V9.motsDuJour(c) : K.WORDS.slice(0, 3).map(x => ({ m: x[0], def: x[1], ex: x[2] }))) };
     if (kind === "culture") { const x = K.CULT[(wk * 2 + n) % K.CULT.length]; out.culture = { t: x.t, r: x.r, f: x.f, q: x.q, why: x.why }; }
     if (kind === "nego") { const x = K.NEGO[(wk + n) % K.NEGO.length]; out.nego = Object.assign({}, x); }
     if (kind === "corps") out.corps = { sujet: K.CORPS_SUBJ[(wk * 3 + n) % K.CORPS_SUBJ.length] };
+    if (kind === "leadership") out.leadership = { sujet: K.LEAD_SUBJ[(wk + n) % K.LEAD_SUBJ.length] };
     if (kind === "impro") out.impro = { sujets: pickN(K.IMPRO, 4, n, 7).map(i => K.IMPRO[i]) };
     if (kind === "trac") out.trac = { question: K.HOSTILE[(wk + n) % K.HOSTILE.length] };
     if (kind === "voix") out.voix = K.VOICE[(wk + n) % K.VOICE.length];
@@ -208,11 +225,12 @@ function contentPrompt(c, need) {
   const P = P15(), wk = WEEK.n || 1;
   const ask = [];
   need.forEach(([kind, m]) => {
-    if (kind === "methode") ask.push('"methode": {"sujet": "un sujet de discours précis, engagé, lié à son métier ou à l’actualité africaine, différent des précédents", "guide": [' + K.M[m].parts.length + ' phrases, une par partie (' + K.M[m].parts.map(p => p[0]).join(", ") + '), qui montrent concrètement quoi dire sur CE sujet, avec des faits plausibles et prudents]}');
-    if (kind === "entretien") { const qi = (wk - 1) % K.ENTRETIEN.length, E = K.ENTRETIEN[qi], parts = E.parts || K.M[E.m].parts; ask.push('"entretien": {"qi": ' + qi + ', "guide": [' + parts.length + ' phrases, une par partie (' + parts.map(p => p[0]).join(", ") + '), réponse modèle à la question « ' + E.q + ' » pour un poste de ' + K.POSTE + ']}'); }
-    if (kind === "vocab") ask.push('"vocab": {"mots": [3 objets {"m": "mot français rare et fort, à connotation politique ou d’engagement (ex. : incurie, forfaiture, spoliation, abnégation)", "def": "définition exacte en une phrase", "ex": "phrase d’exemple engagée, contexte Sahel ou développement"}], à ne PAS choisir parmi : ' + P.words.map(x => x.m).slice(-60).join(", ") + '}');
+    if (kind === "methode") ask.push('"methode": {"sujet": "un sujet de discours précis, engagé, lié à son métier ou à l’actualité africaine, différent des précédents", "guide": [' + K.M[m].parts.length + ' phrases, une par partie (' + K.M[m].parts.map(p => p[0]).join(", ") + '), qui montrent concrètement quoi dire sur CE sujet ; uniquement des faits vérifiables, sinon formulés prudemment sans chiffre inventé]}');
+    if (kind === "entretien") { const qi = qOrder(wk), E = K.ENTRETIEN[qi], parts = E.parts || K.M[E.m].parts; ask.push('"entretien": {"qi": ' + qi + ', "guide": [' + parts.length + ' phrases, une par partie (' + parts.map(p => p[0]).join(", ") + '), réponse modèle à la question « ' + E.q + ' » pour un poste de ' + K.POSTE + ']}'); }
+    if (kind === "vocab" && false) ask.push('"vocab": {"mots": [3 objets {"m": "mot français rare et fort, à connotation politique ou d’engagement (ex. : incurie, forfaiture, spoliation, abnégation)", "def": "définition exacte en une phrase", "ex": "phrase d’exemple engagée, contexte Sahel ou développement"}], à ne PAS choisir parmi : ' + P.words.map(x => x.m).slice(-60).join(", ") + '}');
     if (kind === "culture") ask.push('"culture": {"t": "un thème de culture générale (histoire, géopolitique, économie, institutions, Afrique, climat), exact et vérifiable, différent de : ' + P.facts.slice(-12).join(" ; ") + '", "r": "récit de 110 à 140 mots, factuel, sans erreur", "f": [3 faits clés courts], "q": [3 éléments ["question", ["réponse A", "réponse B", "réponse C"], index de la bonne réponse 0-2]], "why": "en quoi c’est utile à un orateur engagé du Sahel, une phrase"}');
     if (kind === "nego") ask.push('"nego": {"ctx": "situation de négociation réaliste de son métier, une phrase", "who": "l’interlocuteur", "goal": "son objectif à lui", "hidden": "l’intérêt caché de l’interlocuteur", "lines": [3 répliques de l’interlocuteur, de plus en plus ouvertes]}');
+    if (kind === "leadership") ask.push('"leadership": {"sujet": "une situation précise de son métier où il doit mobiliser une équipe ou des partenaires, en une phrase"}');
     if (kind === "corps") ask.push('"corps": {"sujet": "un sujet simple pour parler 60 secondes, différent de : ' + P.subj.slice(-10).join(" ; ") + '"}');
     if (kind === "impro") ask.push('"impro": {"sujets": [4 sujets d’improvisation d’un ou deux mots, concrets et variés]}');
     if (kind === "trac") ask.push('"trac": {"question": "une question hostile et déstabilisante qu’un journaliste, un bailleur ou un recruteur pourrait lui poser"}');
@@ -228,7 +246,7 @@ function validContent(kind, x, m) {
     if (kind === "vocab") return x && Array.isArray(x.mots) && x.mots.length === 3 && x.mots.every(w => w.m && w.def && w.ex);
     if (kind === "culture") return x && x.t && x.r && Array.isArray(x.f) && x.f.length >= 3 && Array.isArray(x.q) && x.q.length === 3 && x.q.every(q => Array.isArray(q) && Array.isArray(q[1]) && q[1].length === 3 && q[2] >= 0 && q[2] <= 2);
     if (kind === "nego") return x && x.ctx && x.who && x.goal && Array.isArray(x.lines) && x.lines.length >= 3;
-    if (kind === "corps") return x && typeof x.sujet === "string" && x.sujet.length > 5;
+    if (kind === "corps" || kind === "leadership") return x && typeof x.sujet === "string" && x.sujet.length > 5;
     if (kind === "impro") return x && Array.isArray(x.sujets) && x.sujets.length >= 3;
     if (kind === "trac") return x && typeof x.question === "string" && x.question.length > 10;
     if (kind === "voix") return x && typeof x.x === "string" && x.x.length > 40 && x.x.includes("/");
@@ -239,14 +257,14 @@ async function prepare(c) {
   const V = c.res.v15 = c.res.v15 || {};
   if (!V.content) { V.content = fallbackContent(c); V.src = "local"; saveSess(); }
   if (!coachIA() || V.gen) return;
-  const need = plan(c).filter(([k]) => !["memoire", "attention", "rappel"].includes(k));
+  const need = plan(c).filter(([k]) => !["memoire", "attention", "rappel", "vocab"].includes(k));
   const pr = contentPrompt(c, need); if (!pr) return;
   V.gen = "wait";
   try {
     const j = await ask(pr, "default");
     need.forEach(([kind, m]) => {
       const x = j && j[kind]; if (!validContent(kind, x, m)) return;
-      const R0 = R("b" + plan(c).findIndex(p => p[0] === kind)); if (R0 && R0.ph && R0.ph !== "learn") return; // bloc déjà commencé : on garde
+      const R0 = R("b" + plan(c).findIndex(p => p[0] === kind)); if (R0 && (R0.seen || (R0.ph && R0.ph !== "learn"))) return; // bloc déjà affiché : on ne change plus rien
       V.content[kind] = Object.assign({}, kind === "methode" ? { m } : {}, x); V.src = "claude";
     });
     V.gen = "ok";
@@ -267,10 +285,10 @@ const SPEC = {
   methode: {
     title: c => K.M[cont(c, "methode").m].t, line: c => K.M[cont(c, "methode").m].use,
     parts: b => K.M[cont(b.c, "methode").m].parts,
-    learn: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return subjBox("Votre sujet", x.sujet) + '<p class="v15-cap">Voici comment l’aborder, partie par partie :</p>' + partsBox(M.parts, x.guide, "g") + '<div class="v15-end"><span>Conclure</span>' + fr(M.end) + '</div>' + litBox(M.lit); },
+    learn: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return subjBox("Votre sujet", x.sujet) + '<p class="v15-cap">Voici comment l’aborder, partie par partie :</p>' + partsBox(M.parts, x.guide, "g") + '<div class="v15-end"><span>Conclure</span>' + fr(M.end) + '</div>' + connBox(b.c) + litBox(M.lit); },
     intro: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return [{ text: "Méthode du jour : " + M.t + ". " + M.long.replace(/·/g, ",") + ". " + M.use }, { text: "Votre sujet : " + x.sujet }].concat(M.parts.map((p, i) => ({ text: p[0] + ". " + x.guide[i], id: "g" + i }))).concat([{ text: M.end + " À vous : touchez Démarrer." }]); },
     rec: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return { video: true, sec: M.sec, title: M.t, subj: x.sujet, parts: M.parts.map(p => p[0]) }; },
-    fbCtx: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return "discours selon la méthode « " + M.t + " » (" + M.long + ") sur le sujet : « " + x.sujet + " ». Durée visée " + M.sec + " s. Conclusion attendue : " + M.end; }
+    fbCtx: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return "discours selon la méthode « " + M.t + " » (" + M.long + ") sur le sujet : « " + x.sujet + " ». Durée visée " + M.sec + " s. Conclusion attendue : " + M.end + " Connecteurs du jour à placer : " + conns(b.c).map(k => k[1]).join(" ; ") + "."; }
   },
   entretien: {
     title: () => "Entretien d’embauche", line: c => { const E = K.ENTRETIEN[cont(c, "entretien").qi]; return "Question : « " + E.q + " »"; },
@@ -279,6 +297,14 @@ const SPEC = {
     intro: b => { const x = cont(b.c, "entretien"), E = K.ENTRETIEN[x.qi], parts = E.parts || K.M[E.m].parts; return [{ text: "Entretien d’embauche. Le recruteur vous demande : " + E.q }, { text: "La bonne méthode ici : " + (E.t || K.M[E.m].t) + ". Écoutez une réponse modèle." }].concat(parts.map((p, i) => ({ text: p[0] + ". " + x.guide[i], id: "g" + i }))).concat([{ text: "À vous, avec votre parcours. Touchez Démarrer." }]); },
     rec: b => { const E = K.ENTRETIEN[cont(b.c, "entretien").qi]; return { video: true, sec: E.sec || K.M[E.m].sec, title: "Entretien", subj: E.q, parts: methodParts(b.c, "entretien").map(p => p[0]) }; },
     fbCtx: b => { const E = K.ENTRETIEN[cont(b.c, "entretien").qi]; return "réponse d’entretien d’embauche à la question « " + E.q + " », pour un poste de " + K.POSTE + ", selon la méthode « " + (E.t || K.M[E.m].t) + " ». Le recruteur attend structure, preuves chiffrées et une fin nette."; }
+  },
+  leadership: {
+    title: () => "Discours de mobilisation", line: () => "Parler au nom du « nous » et entraîner l’équipe.",
+    parts: () => [["Le nous", "parler au nom du groupe"], ["L’enjeu", "pourquoi maintenant"], ["L’engagement", "ce que chacun fait, concrètement"], ["L’appel", "une date, une action"]],
+    learn: b => subjBox("La situation", cont(b.c, "leadership").sujet) + '<ol class="v15-plan">' + [["Le « nous »", "Dès la première phrase : « Nous… ». Vous parlez au nom du groupe.", "« Nous avons traversé pire. »"], ["L’enjeu", "Pourquoi cela compte, maintenant.", "« Ce qui se joue, c’est… »"], ["L’engagement", "Ce que chacun fera, concrètement.", "« Chacun de nous va… »"], ["L’appel", "Une action et une date.", "« Rendez-vous lundi à 8 heures. »"]].map((s, i) => '<li data-hl="l' + i + '"><span class="n">' + (i + 1) + '</span><div><b>' + fr(s[0]) + '</b><small>' + fr(s[1]) + '</small><p>' + fr(s[2]) + '</p></div></li>').join("") + '</ol>' + litBox(K.SK.leadership.lit),
+    intro: b => [{ text: "Leadership : le discours de mobilisation. La situation : " + cont(b.c, "leadership").sujet }, { text: "Quatre temps : le nous, l’enjeu, l’engagement, l’appel daté. Exemple : nous avons traversé pire. Ce qui se joue, c’est la confiance des villages. Chacun de nous va reprendre contact avec ses partenaires. Rendez-vous lundi à huit heures.", id: "l0" }, { text: "Touchez Démarrer." }],
+    rec: b => ({ video: true, sec: 75, title: "Mobiliser", subj: cont(b.c, "leadership").sujet, parts: ["Nous", "Enjeu", "Engagement", "Appel daté"] }),
+    fbCtx: b => "discours de mobilisation de 75 secondes : « " + cont(b.c, "leadership").sujet + " ». Attendu : le « nous » dès la première phrase, l’enjeu, un engagement concret pour chacun, un appel daté ; ton d’autorité bienveillante."
   },
   corps: {
     title: () => "Ancrage, gestes et regard", line: () => "Quatre réglages, puis 60 secondes sur un sujet nouveau.",
@@ -289,13 +315,13 @@ const SPEC = {
     fbCtx: b => "prise de parole de 60 secondes sur « " + cont(b.c, "corps").sujet + " », centrée sur le langage corporel : ancrage des pieds, gestes entre taille et épaules (compter sur les doigts, paumes ouvertes, main qui tranche), regard dans l’objectif en fin de phrase. Appuie-toi d’abord sur les mesures du corps."
   },
   trac: {
-    title: () => "Question hostile", line: () => "Respirer, reconnaître, recadrer, répondre.",
-    parts: () => [["Reconnaître"], ["Recadrer"], ["Répondre en 3 points"], ["Calme"]],
-    learn: b => '<ol class="v15-plan">' + [["Soupir physiologique", "Deux inspirations par le nez, une longue expiration par la bouche. Deux fois."], ["« Je suis enthousiaste »", "Dites-le-vous : le trac devient de l’énergie."], ["Reconnaître", "« C’est une question légitime. » Sans vous justifier."], ["Recadrer et répondre", "« La vraie question est… » puis trois points et une phrase de fin."]].map((s, i) => '<li data-hl="t' + i + '"><span class="n">' + (i + 1) + '</span><div><b>' + fr(s[0]) + '</b><p>' + fr(s[1]) + '</p></div></li>').join("") + '</ol>' + subjBox("La question qui vous attend", cont(b.c, "trac").question) + litBox(K.SK.trac.lit),
-    intro: b => [{ text: "Trac sous pression. Une question hostile va vous être posée. La méthode : un soupir physiologique, vous vous dites « je suis enthousiaste », vous reconnaissez la question, vous recadrez, puis trois points.", id: "t0" }, { text: "Exemple. « C’est une question légitime. » Silence. « La vraie question est de savoir ce que ce projet a changé. Trois faits. »", id: "t3" }, { text: "Touchez Démarrer : d’abord deux soupirs, puis la question." }],
-    pre: b => ({ segs: [{ kind: "souffle", lab: "Deux inspirations par le nez, longue expiration", txt: "Soupir physiologique", sec: 14 }] }),
+    title: () => "Le pont (ABC)", line: () => "Reconnaître, faire le pont, communiquer : répondre sans esquiver.",
+    parts: () => [["Reconnaître", "accuser réception avec respect"], ["Faire le pont", "connecteur vers le message clé"], ["Communiquer", "le message avec des faits"], ["Calme", "débit posé, aucun euh"]],
+    learn: b => { const P = window.V16C ? V16C.PONT : [["Reconnaître", "Accuser réception avec respect.", "« C’est une question légitime… »"], ["Faire le pont", "Un connecteur vers votre message.", "« …toutefois, l’enjeu central est… »"], ["Communiquer", "Le message, avec des faits.", "« Les faits sont les suivants… »"]]; return '<ol class="v15-plan">' + P.map((s, i) => '<li data-hl="t' + i + '"><span class="n">' + "ABC"[i] + '</span><div><b>' + fr(s[0]) + '</b><small>' + fr(s[1]) + '</small><p>' + fr(s[2]) + '</p></div></li>').join("") + '</ol><div class="v15-end"><span>Phrases de pont</span>Attaque directe : « C’est une perspective, mais les faits montrent que… » · Rumeur : « Je ne commenterai pas les rumeurs ; ce que je sais, c’est… » · Sujet inconnu : « Je ne suis pas expert de ce point précis, mais je peux vous dire… »</div>' + subjBox("La question qui vous attend", cont(b.c, "trac").question) + litBox(K.SK.trac.lit); },
+    intro: b => [{ text: "Trac sous pression : la technique du pont. A, reconnaître la question avec respect. B, faire le pont avec un connecteur. C, communiquer votre message avec des faits.", id: "t0" }, { text: "Exemple. « C’est une question légitime. Toutefois, l’enjeu central est ce que ce projet a changé pour les familles. Les faits : trois villages, deux récoltes par an. »", id: "t2" }, { text: "D’abord deux respirations lentes, puis la question. Touchez Démarrer." }],
+    pre: b => ({ segs: [{ kind: "souffle", lab: "Inspirez 4 · bloquez 4 · soufflez 8", txt: "Une respiration lente avant la question", sec: 16 }] }),
     rec: b => ({ video: true, sec: 45, title: "Question hostile", subj: cont(b.c, "trac").question, parts: ["Reconnaître", "Recadrer", "3 points", "Fin"], ask: cont(b.c, "trac").question }),
-    fbCtx: b => "réponse de 45 secondes à une question hostile : « " + cont(b.c, "trac").question + " ». Méthode attendue : reconnaître la question sans se justifier, recadrer (« la vraie question est… »), répondre en trois points, conclure net, rester calme, aucun « euh »."
+    fbCtx: b => "réponse de 45 secondes à une question hostile : « " + cont(b.c, "trac").question + " ». Méthode attendue : la technique du pont ABC (Acknowledge : reconnaître avec respect sans se justifier ; Bridge : un connecteur de transition vers le message clé ; Communicate : le message avec des faits tangibles), conclure net, rester calme, aucun « euh »."
   },
   culture: {
     title: c => cont(c, "culture").t, line: () => "Écouter, retenir, vérifier, puis l’expliquer avec vos mots.",
@@ -359,6 +385,9 @@ const SPEC = {
     fbCtx: b => "discours de 45 secondes qui devait employer justement ces mots : " + weekWords(b.c).slice(0, 2).map(x => x.m + " (" + x.def + ")").join(" ; ") + ", avec une structure claire."
   }
 };
+// Deux connecteurs soutenus par séance, tirés du plan de l'orateur
+function conns(c) { const L = window.V16C ? V16C.CONNECTEURS : []; if (!L.length) return []; const i = ((c.n || 1) * 2) % L.length; return [L[i], L[(i + 1) % L.length]]; }
+function connBox(c) { const k = conns(c); if (!k.length) return ""; return '<div class="v15-conn"><span>Connecteurs du jour, à placer</span>' + k.map(x => '<p><b>' + fr(x[0]) + '</b> · ' + fr(x[1]) + '<i>« ' + fr(x[2]) + ' »</i></p>').join("") + '</div>'; }
 function voiceHtml(x) { return esc(x).replace(/\*([^*]+)\*/g, "<b>$1</b>").replace(/ \/\/ /g, ' <span class="pp">‖</span> ').replace(/ \/ /g, ' <span class="p">/</span> '); }
 function weekWords(c) { const P = P15(); const w = P.words.slice(-12); return w.length >= 3 ? w : K.WORDS.slice(0, 6).map(x => ({ m: x[0], def: x[1], ex: x[2] })); }
 function rappelQuiz(c) {
@@ -397,20 +426,42 @@ CARD.blk = function (c, info, cd) {
   const b = bObj(c, cd), S0 = K.SK[cd.kind === "methode" ? "methode" : cd.kind], r = b.r, ph = r.ph, sp = b.spec;
   let h = '<div class="v15-head"><div class="v15-ic">' + S0.ic + '</div><div class="v15-k">' + esc(S0.t) + '</div><h2 class="v15-t">' + fr(sp.title(c)) + '</h2><p class="v15-l">' + fr(sp.line(c)) + '</p><button class="v14-spk" data-act="v15-coach" aria-label="Réécouter le coach">🔊</button></div>';
   h += '<ol class="v15-steps">' + PH.map((p, i) => '<li class="' + (i < phIdx(ph) ? "done" : i === phIdx(ph) ? "on" : "") + (c.express && i === 3 ? " off" : "") + '">' + p[1] + '</li>').join("") + '</ol>';
+  const Q = sp.quiz ? sp.quiz(b) : null;
   if (ph === "learn") {
-    h += '<div class="v15-body">' + sp.learn(b) + '</div>';
-    const Q = sp.quiz ? sp.quiz(b) : null;
-    if (Q && Q.length) { const done = (r.qa || []).filter(x => x !== undefined).length >= Q.length; h += '<h3 class="v15-h3">Vérifiez</h3>' + quizHtml(b, Q); if (done) h += '<p class="v15-qres">' + (r.qa.filter((a, i) => a === Q[i][2]).length) + ' sur ' + Q.length + ' juste' + (r.qa.filter((a, i) => a === Q[i][2]).length > 1 ? "s" : "") + '.</p>'; if (!done) return h + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v15-coach">Écouter le coach</button>'; }
-    return h + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v15-go">Démarrer</button>';
+    h += whatNext(b) + '<div class="v15-body">' + sp.learn(b) + '</div>';
+    if (Q && Q.length) return h + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v15-quiz">Répondre aux questions</button>';
+    return h + goBtn(b);
   }
+  if (ph === "quiz") {
+    const done = (r.qa || []).filter(x => x !== undefined).length >= Q.length, ok = (r.qa || []).filter((a, i) => a === Q[i][2]).length;
+    h += '<h3 class="v15-h3">De mémoire</h3>' + quizHtml(b, Q);
+    if (done) h += '<p class="v15-qres">' + ok + ' sur ' + Q.length + ' juste' + (ok > 1 ? "s" : "") + '.</p>' + goBtn(b);
+    return h;
+  }
+  if (ph === "recall") return h + '<div class="v15-now-box"><b>Les mots ont disparu.</b><p>Refaites votre trajet dans la maison et dites les mots, dans l’ordre.</p></div><button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v15-recall">🎙️ Je récite · 45 s</button>';
   if (ph === "dlg") return h + dlgHtml(b);
   if (ph === "wait") return h + '<div class="v15-wait"><span class="pulse"></span><b>Votre coach vous écoute…</b><small>' + fr((sp.parts ? "Il vérifie : " + sp.parts(b).map(p => p[0]).join(", ") + "." : "Calcul de votre score.")) + '</small></div>';
-  if (ph === "fix") return h + fbHtml(r.fb1, r.t1) + (c.express ? done15(r) : '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v15-redo">Refaire en corrigeant</button>');
+  if (ph === "fix") return h + fbHtml(r.fb1, r.t1) + (c.express ? done15(r) : '<button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v15-redo">Refaire en corrigeant</button>');
   if (ph === "refix" || ph === "done") return h + (r.fb2 ? '<h3 class="v15-h3">Deuxième essai</h3>' + fbHtml(r.fb2, r.t2, true) + progressLine(r) : "") + '<details class="v15-more"><summary>Premier essai</summary>' + fbHtml(r.fb1, r.t1, true) + '</details>' + done15(r);
   return h + '<div class="v15-wait"><span class="pulse"></span><b>Exercice en cours…</b></div>';
 };
-const done15 = r => '<div class="v12-done">✓ Bloc terminé' + (r.fb2 ? " · " + r.fb1.score + " → " + r.fb2.score + "/10" : r.fb1 ? " · " + r.fb1.score + "/10" : "") + '<span>Vous retrouverez la synthèse au bilan.</span></div>';
-const progressLine = r => { const d = r.fb2.score - r.fb1.score; return '<p class="v15-prog ' + (d > 0 ? "up" : d < 0 ? "down" : "") + '">' + (d > 0 ? "+" + d + " points : la correction est passée." : d === 0 ? "Même score : gardez la correction en tête pour demain." : "Un recul de " + (-d) + " : normal quand on change une habitude.") + '</p>'; };
+// Ce que vous allez faire, et le bouton qui le fait
+function recOf(b) { try { return b.spec.rec ? b.spec.rec(b) : null; } catch (e) { return null; } }
+function goBtn(b) {
+  const k = b.kind, o = recOf(b), sec = o ? (o.sec || (o.segs || []).filter(s => s.kind === "dire").reduce((a, s) => a + s.sec, 0)) : 0;
+  const lab = k === "memoire" ? "👁 Voir les mots" : k === "attention" ? "▶ Commencer la manche" : k === "nego" ? "🤝 Commencer le dialogue" : o && o.video ? "🎥 Me filmer · " + fmtSec(sec) : "🎙️ Parler · " + fmtSec(sec);
+  return '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v15-go">' + lab + '</button>';
+}
+function whatNext(b) {
+  const k = b.kind, o = recOf(b), film = o && o.video;
+  const steps = k === "memoire" ? ["Écoutez la méthode", "Mémorisez " + P15().lvl.mem + " mots, un par pièce", "Récitez-les, puis recommencez plus tard"]
+    : k === "attention" ? ["Écoutez la règle", "Une manche d’une minute", "Votre score, puis une 2ᵉ manche"]
+    : k === "nego" ? ["Écoutez la méthode", "Trois échanges à voix haute", "Correction, puis un échange à refaire"]
+    : [b.spec.quiz ? "Écoutez, puis répondez au quiz" : "Écoutez le coach et l’exemple", film ? "La caméra s’ouvre : touchez « Je commence », parlez, puis « Terminer »" : "Parlez au micro, sans caméra", b.c.express ? "Lisez la correction" : "Lisez la correction, puis refaites"];
+  return '<ol class="v15-next">' + steps.map((s, i) => '<li><b>' + (i + 1) + '</b>' + fr(s) + '</li>').join("") + '</ol>';
+}
+const done15 = r => '<div class="v12-done">✓ Bloc terminé' + (r.fb2 ? " · " + r.fb1.score + " → " + r.fb2.score + "/10" : r.fb1 ? " · " + r.fb1.score + "/10" : "") + '<span>La synthèse vous attend au bilan.</span></div>';
+const progressLine = r => { const d = r.fb2.score - r.fb1.score; if (r.fb2.appliquee !== undefined) return '<p class="v15-prog ' + (r.fb2.appliquee ? "up" : "") + '">' + (r.fb2.appliquee ? "✓ La correction est appliquée" : "La correction n’est pas encore passée : gardez-la en tête pour demain") + (d ? " (" + (d > 0 ? "+" : "") + d + " points)" : "") + '.</p>'; return '<p class="v15-prog ' + (d > 0 ? "up" : d < 0 ? "down" : "") + '">' + (d > 0 ? "+" + d + " points : la correction est passée." : d === 0 ? "Même score : gardez la correction en tête pour demain." : "Un recul de " + (-d) + " : normal quand on change une habitude.") + '</p>'; };
 
 // =====================================================================
 // 7. LE DÉROULÉ D'UN BLOC
@@ -421,7 +472,7 @@ async function runDo(b, second) {
   if (sp.pre && !second) { r.ph = "do"; saveSess(); render(); await new Promise(ok => { pend.run = ok; Run.start("v15pre", sp.pre(b).segs, () => { pend.run = null; ok(1); }, {}); }); }
   const o = Object.assign({ id: "v15b" + b.cd.bi + (second ? "r" : "") }, second && sp.redoRec ? sp.redoRec(b) : sp.rec(b));
   r.ph = second ? "redo" : "do"; saveSess(); render();
-  if (o.ask) { await new Promise(ok => coachSay([{ text: o.ask }], ok)); }
+  if (o.ask) coachSay([{ text: "Question : " + o.ask + " Touchez « Je commence » quand vous êtes prêt." }]);
   const res = await REC(o);
   if (res.cancelled) { r.ph = second ? "fix" : "learn"; saveSess(); render(); return; }
   r.ph = "wait"; saveSess(); render();
@@ -429,7 +480,8 @@ async function runDo(b, second) {
   const fb = await feedback(b, res.text, extra, second ? r.fb1 && r.fb1.corriger : null);
   if (second) { r.t2 = res.text; r.fb2 = fb; r.ph = "refix"; } else { r.t1 = res.text; r.fb1 = fb; r.ph = "fix"; }
   record(b, fb, second); saveSess(); render();
-  coachSay([{ text: fb.dire || fb.corriger || fb.verdict }], () => { if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === r) finishBlk(b); }, 2500); });
+  coachSay([{ text: fb.dire || fb.corriger || fb.verdict }], () => { if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === r && r.ph !== "done") finishBlk(b); }, 2500); });
+  if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === r && r.ph !== "done") finishBlk(b); }, 35000);
   if (c.express && !second) { r.ph = "done"; saveSess(); render(); }
 }
 function measures(res) {
@@ -468,10 +520,15 @@ async function runMemory(b, second) {
       let i = 0; const step = () => { if (!Game.el) return ok(0); if (i >= words.length) return ok(1); $("#g-w").textContent = words[i]; $("#g-room").textContent = "→ " + K.ROOMS[i % K.ROOMS.length]; $("#g-n").textContent = (i + 1) + " / " + words.length; $("#g-bar").style.width = ((i + 1) / words.length * 100) + "%"; const w = $("#g-w"); w.classList.remove("pop"); void w.offsetWidth; w.classList.add("pop"); i++; Game.tm = setTimeout(step, 4200); };
       Game.stopCb = () => ok(0); step();
     });
-    Game.close(); if (!okm) { try { await Dict.end(); } catch (e) { } r.ph = "learn"; saveSess(); render(); return; }
+    Game.close(); if (!okm) { r.ph = "learn"; saveSess(); render(); return; }
     // Interférence : 20 secondes de calcul à voix haute
     await new Promise(ok => { pend.run = ok; Run.start("v15int", [{ kind: "prep", lab: "Comptez à voix haute : 100, 93, 86…", txt: "De 7 en 7, sans vous arrêter. Ne pensez pas aux mots.", sec: 20 }], () => { pend.run = null; ok(1); }, {}); });
   }
+  r.ph = "recall"; r.rsecond = !!second; saveSess(); render();
+  coachSay([{ text: second ? "Rappel différé. Refaites le trajet, puis touchez « Je récite »." : "Les mots ont disparu. Refaites votre trajet, puis touchez « Je récite »." }]);
+}
+async function memRecall(b) {
+  const r = b.r, second = !!r.rsecond, c = b.c;
   r.ph = second ? "redo" : "do"; saveSess(); render();
   const res = await REC({ id: "v15mem" + (second ? "r" : ""), video: false, sec: 45, lab: second ? "Rappel différé" : "Récitez les mots, dans l’ordre", txt: "Refaites le trajet : " + K.ROOMS.slice(0, 4).join(", ") + "…" });
   if (res.cancelled) { r.ph = second ? "fix" : "learn"; saveSess(); render(); return; }
@@ -481,7 +538,8 @@ async function runMemory(b, second) {
   const fb = { score, verdict: found + " mots sur " + N + " retrouvés, dont " + k + " dans l’ordre.", parties: r.seq.map(w => ({ n: w, ok: toks(res.text || "").some(t => t.slice(0, 4) === norm(w).slice(0, 4)), note: "" })), force: found >= N * 0.7 ? "Votre trajet tient : la méthode fonctionne." : "Chaque mot retrouvé est un mot gravé.", corriger: found >= N * 0.8 ? "Prochaine fois : deux mots de plus." : "Rendez les images plus folles : taille géante, mouvement, bruit, odeur.", dites: "", dire: found + " sur " + N + ". " + (found >= N * 0.8 ? "Excellent. Au prochain essai, j’augmente la difficulté." : "Pour le rappel différé, refaites le trajet lentement, pièce par pièce.") };
   if (!second) { r.t1 = res.text; r.fb1 = fb; r.ph = "fix"; } else { r.t2 = res.text; r.fb2 = fb; r.ph = "refix"; const P = P15(); if (found >= N * 0.8) P.lvl.mem = Math.min(20, P.lvl.mem + 2); else if (found < N * 0.5) P.lvl.mem = Math.max(6, P.lvl.mem - 1); saveProfile(); }
   record(b, fb, second); saveSess(); render();
-  coachSay([{ text: fb.dire }], () => { if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === b.r) finishBlk(b); }, 2500); });
+  coachSay([{ text: fb.dire }], () => { if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === b.r && x.r.ph !== "done") finishBlk(b); }, 2500); });
+  if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === b.r && x.r.ph !== "done") finishBlk(b); }, 35000);
 }
 async function runNback(b, second) {
   const r = b.r, n = P15().lvl.nback, T = 18 + n, c = b.c;
@@ -501,7 +559,8 @@ async function runNback(b, second) {
   const fb = { score, verdict: hit + " cibles trouvées sur " + tot + ", " + fa + " fausse" + (fa > 1 ? "s" : "") + " alerte" + (fa > 1 ? "s" : "") + ".", parties: [], force: hit >= tot * 0.7 ? "Votre attention tient sur la durée." : "Vous avez tenu la manche entière.", corriger: fa > 2 ? "Ne touchez que si vous êtes sûr : la précision avant la vitesse." : miss > 2 ? "Répétez-vous les deux dernières cases à voix basse." : "Prochaine manche : niveau supérieur.", dites: "", dire: hit + " sur " + tot + ". " + (score >= 8 ? "Très bien, on monte d’un niveau." : "Deuxième manche : murmurez les dernières positions.") };
   if (!second) { r.fb1 = fb; r.ph = "fix"; } else { r.fb2 = fb; r.ph = "refix"; const P = P15(); if (score >= 8) P.lvl.nback = Math.min(4, P.lvl.nback + 1); else if (score <= 3) P.lvl.nback = Math.max(1, P.lvl.nback - 1); saveProfile(); }
   record(b, fb, second); saveSess(); render();
-  coachSay([{ text: fb.dire }], () => { if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === b.r) finishBlk(b); }, 2500); });
+  coachSay([{ text: fb.dire }], () => { if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === b.r && x.r.ph !== "done") finishBlk(b); }, 2500); });
+  if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === b.r && x.r.ph !== "done") finishBlk(b); }, 35000);
 }
 // La négociation : trois échanges avec l'interlocuteur joué par Claude
 function dlgHtml(b) {
@@ -537,7 +596,8 @@ async function negoFix(b) {
   const fb = await feedback(b, text, "", second ? r.fb1 && r.fb1.corriger : null);
   if (second) { r.fb2 = fb; r.t2 = text; r.ph = "refix"; } else { r.fb1 = fb; r.t1 = text; r.ph = "fix"; }
   record(b, fb, second); saveSess(); render();
-  coachSay([{ text: fb.dire || fb.corriger }], () => { if (second || b.c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === b.r) finishBlk(b); }, 2500); });
+  coachSay([{ text: fb.dire || fb.corriger }], () => { if (second || b.c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === b.r && x.r.ph !== "done") finishBlk(b); }, 2500); });
+  if (second || b.c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === b.r && x.r.ph !== "done") finishBlk(b); }, 35000);
 }
 
 // =====================================================================
@@ -559,13 +619,22 @@ buildCards = function (c) {
 // En express : respiration et visage raccourcis
 const _yopts = V9.YTM.opts.bind(V9.YTM);
 V9.YTM.opts = function (k) { const o = _yopts(k); if (S.cur && S.cur.express) { if (k === "souffle") { o.end = 90; o.total = 90; o.cap = "Respiration 4-4-8 · 1 min 30"; } if (k === "visage") o.total = 45; } return o; };
+// Ce que dit le coach en arrivant : l'intro, le rappel d'hier, et l'annonce exacte de ce qui va se passer
+function introOf(b) {
+  let L = b.spec.intro(b).slice();
+  const o = recOf(b), film = o && o.video, P = P15();
+  if (b.cd.bi === 0 && P.next && P.next.n !== b.c.n && P.next.corriger) L.unshift({ text: "Rappel d’hier : " + P.next.corriger });
+  L = L.map(l => Object.assign({}, l, { text: String(l.text).replace(/Touchez Démarrer\.?/, film ? "Touchez « Me filmer » : la caméra s’ouvrira, puis touchez « Je commence » quand vous êtes prêt." : b.kind === "memoire" ? "Touchez « Voir les mots »." : b.kind === "attention" ? "Touchez « Commencer la manche »." : b.kind === "nego" ? "Touchez « Commencer le dialogue »." : "Touchez « Parler » : seul le micro écoute.") }));
+  return L;
+}
+V9.introOf15 = introOf; V9.coachSay16 = (l, f) => coachSay(l, f);
 // L'arrivée sur une carte : le coach parle
 const _cg15 = cardGo;
 cardGo = function (i, auto = true) {
   _cg15(i, auto);
   const c = S.cur; if (!inPack(c)) return;
   const cd = buildCards(c)[c.card || 0]; if (!cd) return;
-  if (cd.k === "blk") { const b = bObj(c, cd); if (auto && b.r.ph === "learn") setTimeout(() => { const x = curBlk(); if (x && x.r === b.r && x.r.ph === "learn") coachSay(b.spec.intro(b)); }, 500); }
+  if (cd.k === "blk") { const b = bObj(c, cd); b.r.seen = true; if (auto && b.r.ph === "learn") setTimeout(() => { const x = curBlk(); if (x && x.r === b.r && x.r.ph === "learn") coachSay(introOf(b)); }, 500); }
   if (cd.k === "fin" && auto) setTimeout(() => finCoach(c), 400);
 };
 // Le bilan de 90 secondes
@@ -583,7 +652,7 @@ async function finCoach(c) {
       sum = { progres: best ? best.t.toLowerCase() + " : " + (best.s2 ?? best.s1) + "/10." : "Vous avez fait l’échauffement complet.", corriger: worst && worst.corr ? worst.corr : "Remplacer chaque « euh » par un silence.", demain: worst ? "Refaire le bloc " + worst.t.toLowerCase() + " en appliquant la correction." : "Faire les trois blocs de demain." };
       sum.dire = "Bilan. Ce qui progresse : " + sum.progres + " À corriger en priorité : " + sum.corriger + " Demain : " + sum.demain;
     }
-    r.sum = sum; V.sum = sum; saveSess(); render();
+    r.sum = sum; V.sum = sum; const P = P15(); P.next = { demain: sum.demain, corriger: sum.corriger, n: c.n }; saveProfile(); saveSess(); render();
   }
   coachSay([{ text: r.sum.dire }]);
 }
@@ -594,7 +663,7 @@ CARD.fin = function (c) {
   h += '<ul class="v15-scores">' + bs.map(x => '<li><span>' + esc(x.t) + '</span><b>' + (x.s1 == null ? "—" : x.s1 + (x.s2 != null ? " → " + x.s2 : "")) + '</b></li>').join("") + (R("forge").acc != null ? '<li><span>DICTION</span><b>' + Math.round(R("forge").acc * 100) + ' %</b></li>' : "") + '</ul>';
   if (!r.sum) h += '<div class="v15-wait"><span class="pulse"></span><b>Votre coach fait le bilan…</b></div>';
   else h += '<div class="v15-sum"><div class="v15-row ok"><span>Ce qui progresse</span>' + fr(r.sum.progres) + '</div><div class="v15-row fix"><span>À corriger</span><b>' + fr(r.sum.corriger) + '</b></div><div class="v15-row say"><span>Demain</span>' + fr(r.sum.demain) + '</div></div>';
-  return h + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="close">Terminer la séance</button>';
+  return h + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="close">Terminer la séance</button>';
 };
 // La fin de séance : rapide (bilan local), puis un écran court
 const _close15 = closeSession;
@@ -629,13 +698,13 @@ window.addEventListener("click", e => {
   if (a === "v15-nb") { stop(); if (Game.tap) Game.tap(); return; }
   const b = curBlk();
   switch (a) {
-    case "v15-coach": { stop(); hush(); if (b) coachSay(b.spec.intro(b)); break; }
+    case "v15-coach": { stop(); hush(); if (b) coachSay(introOf(b)); break; }
     case "v15-fin-say": { stop(); hush(); const c = S.cur; if (c) finCoach(c); break; }
     case "v15-ans": { stop(); if (!b) break; const q = Number(bt.dataset.q), o = Number(bt.dataset.o); b.r.qa = b.r.qa || []; if (b.r.qa[q] !== undefined) break; b.r.qa[q] = o; const Q = b.spec.quiz(b); beep(1, o === Q[q][2] ? 1046 : 330); saveSess(); render(); break; }
     case "v15-go": {
       stop(); if (!b) break; hush();
       // La dictée doit démarrer dans le geste même de l'orateur
-      if (b.kind === "memoire") { Dict.begin(); runMemory(b, false); break; }
+      if (b.kind === "memoire") { runMemory(b, false); break; }
       if (b.kind === "attention") { runNback(b, false); break; }
       if (b.kind === "trac") { runDo(b, false); break; } // la question est dite à voix haute : pas de dictée, transcription locale
       if (b.kind === "nego") { b.r.ph = "dlg"; b.r.dlg = []; b.r.second = false; saveSess(); render(); negoTurn(b); break; }
@@ -643,12 +712,14 @@ window.addEventListener("click", e => {
     }
     case "v15-redo": {
       stop(); if (!b) break; hush();
-      if (b.kind === "memoire") { Dict.begin(); runMemory(b, true); break; }
+      if (b.kind === "memoire") { b.r.ph = "recall"; b.r.rsecond = true; saveSess(); render(); break; }
       if (b.kind === "trac") { runDo(b, true); break; }
       if (b.kind === "attention") { runNback(b, true); break; }
       if (b.kind === "nego") { b.r.second = true; b.r.dlg = (b.r.dlg || []).filter(d => !d.me).slice(-1); b.r.ph = "dlg"; saveSess(); render(); break; }
       Dict.begin(); runDo(b, true); break;
     }
+    case "v15-recall": { stop(); if (!b) break; hush(); Dict.begin(); memRecall(b); break; }
+    case "v15-quiz": { stop(); if (!b) break; hush(); b.r.ph = "quiz"; saveSess(); render(); break; }
     case "v15-reply": { stop(); if (!b) break; hush(); Dict.begin(); negoReply(b); break; }
     case "v15-voice": { stop(); pref.set("v15voice", bt.dataset.v); hush(); render(); coachSay([{ text: "Voici ma voix. Je serai votre coach." }]); break; }
   }

@@ -14,7 +14,7 @@ const cur = () => { const c = S.cur; if (!inPack(c)) return null; const cs = bui
 const hush = () => { try { Voice.stop(); } catch (e) { } try { speechSynthesis.cancel(); } catch (e) { } };
 const talk = (t, onend) => { if (!t || !VOICE_ON()) { if (onend) onend(); return; } TTS.speak(t, 1, onend); };
 const chime = () => { try { beep(1, 784); setTimeout(() => beep(1, 1175), 140); } catch (e) { } };
-const done14 = t => '<div class="v12-done">✓ ' + esc(t) + '<span>Évaluation au débrief, en fin de séance.</span></div>';
+const done14 = t => '<div class="v12-done">✓ ' + esc(t) + '<span>Résultat au bilan, en fin de séance.</span></div>';
 
 // =====================================================================
 // 1. LES VIDÉOS DE PRÉPARATION
@@ -139,7 +139,7 @@ const SH = {
   meteo: ["🌡️", "Votre trac", "De 0 à 10. Une seule touche."],
   souffle: ["🌬️", "Respirer", "Suivez la vidéo : inspirez 4, bloquez 4, soufflez 8."],
   visage: ["🙂", "Réveiller le visage", "Massez, étirez, souriez. Une minute trente."],
-  forge: ["🔨", "Articuler", "Chaque phrase trois fois : lent, normal, rapide."],
+  forge: ["✏️", "Articuler", "Crayon entre les dents : chaque phrase 3 fois, la 3ᵉ sans crayon."],
   video: ["🎬", "Voir un maître", "Regardez, puis dites ce que vous retenez."],
   rappel: ["🧠", "Se souvenir", "Retrouvez le mot, puis vérifiez."],
   mots3: ["📖", "Trois mots nouveaux", "Écoutez chaque mot, puis faites-en une phrase."],
@@ -157,7 +157,7 @@ const SAY = {
   meteo: "Votre trac, de zéro à dix ?",
   souffle: "On respire avec la vidéo, trois minutes trente. Touchez Démarrer.",
   visage: "On réveille le visage. Touchez Démarrer.",
-  forge: "Chaque phrase trois fois : lentement, normalement, puis vite. Touchez Démarrer.",
+  forge: "Prenez un crayon entre les dents. Chaque phrase trois fois : deux fois avec le crayon, une fois sans. Touchez Démarrer.",
   video: "Regardez la vidéo, puis dites ce que vous retenez.",
   rappel: "Retrouvez chaque mot de mémoire.",
   mots3: "Trois mots nouveaux. Faites une phrase avec chacun. Touchez Démarrer.",
@@ -291,7 +291,7 @@ const _vs14 = viewSession;
 viewSession = function () {
   let h = _vs14(); const x = cur(); if (!x || x.c.bilan) return h;
   h = h.replace(/<div class="v12-replay">[\s\S]*?<\/div>(?=<div class="cardx)/, "").replace(/<p class="v10-bridge">[\s\S]*?<\/p>/g, "");
-  if (x.cd.k !== "blk" && x.cd.k !== "fin") h = h.replace(/(<div class="cardx[^"]*" data-k="[^"]*">)/, "$1" + lead(x.cd, x.c));
+  if (!["blk", "fin", "mots", "video"].includes(x.cd.k) || !window.V16C) h = h.replace(/(<div class="cardx[^"]*" data-k="[^"]*">)/, "$1" + lead(x.cd, x.c));
   h = h.replace(/<details class="v12-struct" open>[\s\S]*?<\/details><\/details>/, STRUCT(x.c.info.pack.track));
   return h;
 };
@@ -305,7 +305,7 @@ function tidy() {
   if (extra.length && !cx.querySelector(":scope > details.v14-help")) { const d = document.createElement("details"); d.className = "v14-more v14-help"; d.innerHTML = "<summary>Plus d’aide</summary>"; extra.forEach(e => d.appendChild(e)); cx.appendChild(d); }
   // Le programme du jour se replie sous l'échelle du trac
   const iti = cx.querySelector(":scope > .v10-iti");
-  if (iti) { const d = document.createElement("details"); d.className = "v14-more v14-iti"; d.innerHTML = "<summary>Le programme du jour</summary>"; d.appendChild(iti); cx.appendChild(d); }
+  if (iti) { if (x.c.res && x.c.res.v15 || window.V15C) iti.remove(); else { const d = document.createElement("details"); d.className = "v14-more v14-iti"; d.innerHTML = "<summary>Le programme du jour</summary>"; d.appendChild(iti); cx.appendChild(d); } }
   // Le bouton principal descend dans la barre du bas
   const done = !!cx.querySelector(".v12-done");
   const prim = cx.querySelector(".v14-prim") || cx.querySelector(".sbox2 .big-act") || cx.querySelector('[data-act="v13-span"], [data-act="v13-rap-show"]') || cx.querySelector(".big-act2");
@@ -320,7 +320,7 @@ function tidy() {
     }
     prim.className = "btn v14-cta" + (prim.dataset.act === "studio-open" || prim.dataset.act === "vrec" ? " film" : "");
     nav.innerHTML = ""; const sk = document.createElement("button"); sk.className = "btn ghost v14-skip"; sk.dataset.act = "cnext"; sk.textContent = "Passer"; sk.setAttribute("aria-label", "Passer cette étape");
-    nav.appendChild(sk); nav.appendChild(prim);
+    if (!prim.dataset.noskip) nav.appendChild(sk); else nav.classList.add("solo"); nav.appendChild(prim);
   } else {
     if (next) { next.className = "btn v14-cta"; next.innerHTML = x.cd.k === "debrief" ? "Voir mon bilan" : x.i >= x.cs.length - 1 ? "Terminer" : "Continuer"; }
     if (prev) prev.classList.add("v14-skip");

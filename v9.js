@@ -138,7 +138,8 @@ const RecStage = {
     this.loop();
     try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then(w => { this.wake = w; }).catch(() => { }); } catch (e) { }
     // Un seul bouton : le compte à rebours part de lui-même
-    setTimeout(() => { if (this.on && this.phase === "check") this.countdown(); }, 1800);
+    if (!String(id).startsWith("v15")) setTimeout(() => { if (this.on && this.phase === "check") this.countdown(); }, 1800);
+    return true;
   },
   drawBtns() {
     const b = $("#rs-btns"); if (!b) return;
