@@ -143,3 +143,29 @@ votre téléphone ou votre ordinateur.
      questions hostiles, deux connecteurs logiques par séance, une réponse modèle pour
      chaque question d'entretien, improvisation et agilité.
    · Durées : séance complète 29 min 50 au plus (échauffement 8 min 40) ; express 9 min 50.
+
+12. VERSION 17 : S'ENTRAÎNER À LA DEMANDE ET DÉBATTRE
+   · Accueil en 3 entrées : « Séance du jour », « S'entraîner à… », « Débattre ».
+   · S'entraîner à… : menu des compétences rangées par familles, avec niveau (N1 à N4)
+     et une compétence « Recommandée maintenant » (la plus faible ou la plus ancienne).
+     Un bloc de 5 à 7 minutes, puis « Encore une fois » autant de fois que voulu.
+   · Débattre : face-à-face contre Claude sur un thème (coups d'État, Russie-Ukraine,
+     démocratie, géopolitique, Iran et droits humains, votre métier, entretien, sujet
+     libre). Fiche de faits sourcés, 5 tours de parole, répliques courtes en temps réel.
+   · Verdict de l'arbitre « exigeant et juste » : chaque reproche cite vos mots exacts,
+     vérifiés dans la transcription.
+   · « Le point sur le sujet » : à retenir, faits, acteurs, enjeux, débats en cours,
+     erreurs fréquentes. Rangé dans votre carnet de culture générale.
+
+13. VERSION 18 : LE CONTRAT DU LENDEMAIN (ARENA 3, 93/100)
+   · Principe : le sujet peut changer, la correction voyage avec vous.
+   · En fin de bilan, « Demain » propose A (approfondir, puis transférer), B (prolonger
+     sur un sujet voisin) ou C (votre sujet). Une option est recommandée, avec sa raison.
+   · Le cours de demain est préparé tout de suite : objectif, pourquoi ce cours, lien
+     avec hier, question de rappel, sujet et guide de la méthode.
+   · Le lendemain, la carte « Hier → Aujourd'hui » (70 s) relie les deux séances et vous
+     demande de vous rappeler, de mémoire, la correction et l'idée principale.
+   · Sans choix de votre part, la recommandation s'applique. Le contrat expire après
+     7 jours. Les séances express et les entraînements libres n'y touchent pas.
+   · Accueil : « Votre cours du jour » et un indicateur de continuité (rappels réussis,
+     sujets menés, étape du fil).

@@ -206,11 +206,14 @@ async function feedback(b, text, extra, second) {
 const dayOf = c => clamp(Number(c.info.pack.d) || 1, 1, 5);
 const qOrder = wk => [0, 1, 2, 0, 1, 2, 3, 4, 5, 0, 1, 2][(wk - 1) % 12];
 const weekPlan = c => { const wk = WEEK.n || 1, P = K.WEEK_PLAN[dayOf(c)]; return wk % 2 === 0 && K.WEEK_PLAN_B && K.WEEK_PLAN_B[dayOf(c)] ? K.WEEK_PLAN_B[dayOf(c)] : P; };
-const plan = c => (c.practice && c.practice.p ? [c.practice.p] : c.express ? [weekPlan(c)[(c.n || 0) % 3]] : weekPlan(c));
+const contratDu = c => { const K0 = P15().contrat; return K0 && !c.practice && K0.prepare && K0.prepare.methode && K0.n !== c.n && (K0.statut === "prepare" || K0.used === c.n) && Date.now() - (K0.at || 0) < 7 * 864e5 ? K0 : null; };
+V9.contratDu15 = contratDu;
+const withContrat = (c, L) => { const K0 = contratDu(c); if (!K0) return L; const m = ["methode", K0.prepare.methode.m]; if (L.some(x => x[0] === "methode")) return L.map(x => x[0] === "methode" ? m : x); return c.express ? L : L.slice(0, -1).concat([m]); };
+const plan = c => (c.practice && c.practice.p ? [c.practice.p] : withContrat(c, c.express ? [weekPlan(c)[(c.n || 0) % 3]] : weekPlan(c)));
 function fallbackContent(c) {
   const n = c.n || 1, wk = WEEK.n || 1, P = P15(), out = {};
   plan(c).forEach(([kind, m]) => {
-    if (kind === "methode") { const s = K.SUBJ[m][(wk - 1) % K.SUBJ[m].length]; out.methode = { m, sujet: s.s, guide: s.g }; }
+    if (kind === "methode") { const K0 = contratDu(c); if (K0 && K0.prepare.methode.m === m) out.methode = Object.assign({ m }, K0.prepare.methode); else { const s = K.SUBJ[m][(wk - 1) % K.SUBJ[m].length]; out.methode = { m, sujet: s.s, guide: s.g }; } }
     if (kind === "entretien") { const qi = qOrder(wk); out.entretien = { qi, guide: K.ENTRETIEN[qi].g }; }
     if (kind === "vocab") out.vocab = { mots: (V9.motsDuJour ? V9.motsDuJour(c) : K.WORDS.slice(0, 3).map(x => ({ m: x[0], def: x[1], ex: x[2] }))) };
     if (kind === "culture") { const x = K.CULT[(wk * 2 + n) % K.CULT.length]; out.culture = { t: x.t, r: x.r, f: x.f, q: x.q, why: x.why }; }
@@ -228,6 +231,7 @@ function contentPrompt(c, need) {
   const P = P15(), wk = WEEK.n || 1;
   const ask = [];
   need.forEach(([kind, m]) => {
+    if (kind === "methode" && contratDu(c)) return; // déjà préparé par le contrat du lendemain
     if (kind === "methode") ask.push('"methode": {"sujet": "un sujet de discours précis, engagé, lié à son métier ou à l’actualité africaine, différent des précédents", "guide": [' + K.M[m].parts.length + ' phrases, une par partie (' + K.M[m].parts.map(p => p[0]).join(", ") + '), qui montrent concrètement quoi dire sur CE sujet ; uniquement des faits vérifiables, sinon formulés prudemment sans chiffre inventé]}');
     if (kind === "entretien") { const qi = qOrder(wk), E = K.ENTRETIEN[qi], parts = E.parts || K.M[E.m].parts; ask.push('"entretien": {"qi": ' + qi + ', "guide": [' + parts.length + ' phrases, une par partie (' + parts.map(p => p[0]).join(", ") + '), réponse modèle à la question « ' + E.q + ' » pour un poste de ' + K.POSTE + ']}'); }
     if (kind === "vocab" && false) ask.push('"vocab": {"mots": [3 objets {"m": "mot français rare et fort, à connotation politique ou d’engagement (ex. : incurie, forfaiture, spoliation, abnégation)", "def": "définition exacte en une phrase", "ex": "phrase d’exemple engagée, contexte Sahel ou développement"}], à ne PAS choisir parmi : ' + P.words.map(x => x.m).slice(-60).join(", ") + '}');
@@ -240,7 +244,8 @@ function contentPrompt(c, need) {
     if (kind === "voix") ask.push('"voix": {"a": "Texte d’entraînement", "x": "texte ORIGINAL de 35 à 50 mots, oratoire et engagé, annoté : « / » pause courte, « // » pause longue, *mot* pour accentuer (3 à 4 accents)"}');
   });
   if (!ask.length) return null;
-  return "Tu prépares la séance n° " + c.n + " (semaine " + wk + ") d’un programme de coaching en prise de parole. " + PROFIL + " Sujets déjà traités : " + (P.subj.slice(-15).join(" ; ") || "aucun") + ".\nRéponds UNIQUEMENT en JSON valide, en français, avec exactement ces clés :\n{" + ask.join(",\n") + "}";
+  const K0 = contratDu(c);
+  return "Tu prépares la séance n° " + c.n + " (semaine " + wk + ") d’un programme de coaching en prise de parole. " + PROFIL + (K0 ? " CONTRAT DU JOUR, choisi hier par l’orateur : thème « " + K0.prepare.methode.sujet + " » ; correction prioritaire : « " + (K0.corriger || "") + " ». Rattache chaque sujet à ce thème quand c’est possible." : "") + " Sujets déjà traités : " + (P.subj.slice(-15).join(" ; ") || "aucun") + ".\nRéponds UNIQUEMENT en JSON valide, en français, avec exactement ces clés :\n{" + ask.join(",\n") + "}";
 }
 function validContent(kind, x, m) {
   try {
@@ -266,6 +271,7 @@ async function prepare(c) {
   try {
     const j = await ask(pr, "default");
     need.forEach(([kind, m]) => {
+      if (kind === "methode" && contratDu(c)) return; // le sujet choisi hier est verrouillé
       const x = j && j[kind]; if (!validContent(kind, x, m)) return;
       const R0 = R("b" + plan(c).findIndex(p => p[0] === kind)); if (R0 && (R0.seen || (R0.ph && R0.ph !== "learn"))) return; // bloc déjà affiché : on ne change plus rien
       V.content[kind] = Object.assign({}, kind === "methode" ? { m } : {}, x); V.src = "claude";
