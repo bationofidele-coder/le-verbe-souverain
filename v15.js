@@ -153,14 +153,14 @@ async function REC(o) {
 // =====================================================================
 // 3. LE COACH (Claude), avec un repli par règles
 // =====================================================================
-const PROFIL = "L’orateur est agronome et travaille dans l’humanitaire et la sécurité alimentaire au Sahel (basé à Dakar). Il prépare des entretiens d’embauche, des plaidoyers devant des bailleurs et des prises de parole publiques engagées. Il veut un coach exigeant, précis, bienveillant, qui corrige concrètement.";
+const PROFIL = "L’orateur est agronome et travaille dans l’humanitaire et la sécurité alimentaire au Sahel (basé à Dakar). Il prépare des entretiens d’embauche, des plaidoyers devant des bailleurs et des prises de parole publiques engagées. Il veut un coach EXIGEANT ET JUSTE : notes sévères mais fondées, chaque critique appuyée sur ses propres mots, une correction prioritaire, des encouragements seulement quand ils sont mérités ; le retour porte sur la tâche, jamais sur la personne.";
 async function ask(prompt, tier) {
   if (!coachIA()) throw new Error("off");
   try {
     return await Promise.race([C.sample.json(prompt, { modelTier: tier || "quick", cache: false }), wait(tier === "default" ? 150000 : 40000).then(() => { throw new Error("timeout"); })]);
   } catch (e) { if (e && e.code === "not_granted") C.sampleOff = true; throw e; }
 }
-const FB_SCHEMA = '{"score": entier de 0 à 10, "verdict": "une phrase", "parties": [{"n": "nom de la partie", "ok": true ou false, "note": "8 mots max"}], "appliquee": true ou false (deuxième tentative seulement), "force": "ce qui marche, une phrase", "corriger": "LA correction prioritaire, une phrase concrète", "dites": "une phrase modèle améliorée que l’orateur aurait pu dire, tirée de son propre discours", "dire": "ce que le coach dit à voix haute : 45 mots maximum, tutoiement interdit, chaleureux et précis"}';
+const FB_SCHEMA = '{"score": entier de 0 à 10, "verdict": "une phrase", "parties": [{"n": "nom de la partie", "ok": true ou false, "note": "8 mots max", "preuve": "citation EXACTE et courte de sa transcription qui justifie le jugement, ou chaîne vide"}], "appliquee": true ou false (deuxième tentative seulement), "force": "ce qui marche, une phrase", "corriger": "LA correction prioritaire, une phrase concrète", "dites": "une phrase modèle améliorée que l’orateur aurait pu dire, tirée de son propre discours", "dire": "ce que le coach dit à voix haute : 45 mots maximum, tutoiement interdit, chaleureux et précis"}';
 async function coachFeedback(b, text, extra, second) {
   const ctx = b.spec.fbCtx(b), parts = (b.spec.parts ? b.spec.parts(b) : []).map(p => p[0]);
   const pd = (b.spec.parts ? b.spec.parts(b) : []).map(p => p[0] + (p[1] ? " (" + p[1] + ")" : "")).join(" ; ");
@@ -171,7 +171,10 @@ async function coachFeedback(b, text, extra, second) {
   const j = await ask(prompt, "quick");
   if (!j || typeof j !== "object") throw new Error("json");
   j.score = clamp(Math.round(Number(j.score) || 0), 0, 10);
-  j.parties = Array.isArray(j.parties) ? j.parties.slice(0, 8).map(p => ({ n: String(p.n || ""), ok: !!p.ok, note: String(p.note || "") })) : [];
+  // Garde-fou : une preuve qui n'est pas dans la transcription est retirée (pas d'analyse inventée)
+  const nt = norm(String(text || "")).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ");
+  const inText = q => { const k = norm(String(q || "")).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); return k.length > 3 && nt.includes(k); };
+  j.parties = Array.isArray(j.parties) ? j.parties.slice(0, 8).map(p => ({ n: String(p.n || ""), ok: !!p.ok, note: String(p.note || ""), preuve: inText(p.preuve) ? String(p.preuve) : "" })) : [];
   ["verdict", "force", "corriger", "dites", "dire"].forEach(k => j[k] = String(j[k] || ""));
   if (second) j.appliquee = !!j.appliquee;
   return j;
@@ -203,7 +206,7 @@ async function feedback(b, text, extra, second) {
 const dayOf = c => clamp(Number(c.info.pack.d) || 1, 1, 5);
 const qOrder = wk => [0, 1, 2, 0, 1, 2, 3, 4, 5, 0, 1, 2][(wk - 1) % 12];
 const weekPlan = c => { const wk = WEEK.n || 1, P = K.WEEK_PLAN[dayOf(c)]; return wk % 2 === 0 && K.WEEK_PLAN_B && K.WEEK_PLAN_B[dayOf(c)] ? K.WEEK_PLAN_B[dayOf(c)] : P; };
-const plan = c => (c.express ? [weekPlan(c)[(c.n || 0) % 3]] : weekPlan(c));
+const plan = c => (c.practice && c.practice.p ? [c.practice.p] : c.express ? [weekPlan(c)[(c.n || 0) % 3]] : weekPlan(c));
 function fallbackContent(c) {
   const n = c.n || 1, wk = WEEK.n || 1, P = P15(), out = {};
   plan(c).forEach(([kind, m]) => {
@@ -411,7 +414,7 @@ const phIdx = ph => ({ learn: 0, quiz: 0, show: 0, do: 1, mem: 1, game: 1, dlg: 
 function fbHtml(fb, text, small) {
   if (!fb) return "";
   return '<div class="v15-fb' + (small ? " small" : "") + '"><div class="v15-fb-top"><div class="v15-score s' + (fb.score >= 7 ? "hi" : fb.score >= 4 ? "mid" : "lo") + '"><b>' + fb.score + '</b><small>/10</small></div><p>' + fr(fb.verdict) + '</p></div>' +
-    (fb.parties && fb.parties.length ? '<ul class="v15-check">' + fb.parties.map(p => '<li class="' + (p.ok ? "ok" : "ko") + '"><span>' + (p.ok ? "✓" : "✗") + '</span><b>' + fr(p.n) + '</b>' + (p.note ? '<small>' + fr(p.note) + '</small>' : "") + '</li>').join("") + '</ul>' : "") +
+    (fb.parties && fb.parties.length ? '<ul class="v15-check">' + fb.parties.map(p => '<li class="' + (p.ok ? "ok" : "ko") + '"><span>' + (p.ok ? "✓" : "✗") + '</span><b>' + fr(p.n) + '</b>' + (p.note ? '<small>' + fr(p.note) + '</small>' : "") + (p.preuve ? '<q>' + fr(p.preuve) + '</q>' : "") + '</li>').join("") + '</ul>' : "") +
     (fb.force ? '<div class="v15-row ok"><span>Ce qui marche</span>' + fr(fb.force) + '</div>' : "") +
     (fb.corriger ? '<div class="v15-row fix"><span>À corriger</span><b>' + fr(fb.corriger) + '</b></div>' : "") +
     (fb.dites ? '<div class="v15-row say"><span>Dites plutôt</span>« ' + fr(fb.dites) + ' »</div>' : "") +
@@ -492,7 +495,7 @@ function measures(res) {
   return a.join(", ");
 }
 function record(b, fb, second) {
-  const P = P15(); P.hist = (P.hist || []).concat([{ n: b.c.n, k: b.kind, s: fb.score, two: !!second, at: Date.now() }]).slice(-200); saveProfile();
+  const P = P15(); P.hist = (P.hist || []).concat([{ n: b.c.n, k: b.kind + (b.cd.m ? ":" + b.cd.m : ""), s: fb.score, two: !!second, at: Date.now(), free: !!b.c.practice }]).slice(-300); saveProfile();
 }
 function finishBlk(b) {
   const r = b.r; r.ph = "done"; saveSess();
@@ -627,7 +630,7 @@ function introOf(b) {
   L = L.map(l => Object.assign({}, l, { text: String(l.text).replace(/Touchez Démarrer\.?/, film ? "Touchez « Me filmer » : la caméra s’ouvrira, puis touchez « Je commence » quand vous êtes prêt." : b.kind === "memoire" ? "Touchez « Voir les mots »." : b.kind === "attention" ? "Touchez « Commencer la manche »." : b.kind === "nego" ? "Touchez « Commencer le dialogue »." : "Touchez « Parler » : seul le micro écoute.") }));
   return L;
 }
-V9.introOf15 = introOf; V9.coachSay16 = (l, f) => coachSay(l, f);
+V9.introOf15 = introOf; V9.REC15 = REC; V9.prepare15 = prepare; V9.Dict15 = Dict; V9.ask15 = ask; V9.P15 = P15; V9.PROFIL15 = PROFIL; V9.coachSay16 = (l, f) => coachSay(l, f);
 // L'arrivée sur une carte : le coach parle
 const _cg15 = cardGo;
 cardGo = function (i, auto = true) {

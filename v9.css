@@ -510,3 +510,26 @@ body:has(#v13-flow.v14-sheet:not([hidden])) .v14-bar { visibility: hidden; }
 .v16-vire p { margin: 0; display: grid; grid-template-columns: 24px 1fr; gap: 8px; font-size: 1rem; line-height: 1.4; }
 .v16-vire p b { color: var(--muted); font-weight: 700; }
 .v16-vire p i { display: block; font-size: .8rem; color: var(--muted); font-style: normal; }
+
+/* ===== v17 : le studio de l'expert et l'arène ===== */
+.v17-entry select { width: 100%; margin: 8px 0 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 1rem var(--body); }
+.v17-entry .big-act2 { margin-top: 4px; }
+.v17-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.v17-chips button, .v17-motions button { padding: 10px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 .92rem var(--body); cursor: pointer; text-align: left; }
+.v17-chips button.on, .v17-motions button.on { background: var(--indigo); color: var(--on-indigo); border-color: var(--indigo); }
+.v17-motions { display: grid; gap: 6px; }
+.v17-motions button { border-radius: 12px; }
+.v17-field { display: grid; gap: 4px; margin: 10px 0; font: 600 .85rem var(--body); color: var(--muted); }
+.v17-field input { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 400 1rem var(--body); }
+.v17-these { display: block; margin-top: 6px; color: var(--ink); }
+.v17-fiche { padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); margin: 10px 0; }
+.v17-fiche > span, .v17-pt > span { display: block; font: 700 .72rem var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--ochre); margin-bottom: 6px; }
+.v17-fiche ul, .v17-pt ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.v17-fiche small, .v17-pt small { display: block; color: var(--muted); font-size: .8rem; }
+.v17-point { display: grid; gap: 12px; }
+.v17-pt { padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.v17-live { margin-top: 10px; font-style: italic; color: var(--muted); font-size: .95rem; text-align: center; }
+.v15-check li q { grid-column: 2 / -1; display: block; font-size: .85rem; color: var(--indigo); font-style: italic; }
+.v17-carnet { display: grid; gap: 8px; margin-top: 8px; }
+.v17-carnet summary { cursor: pointer; }
+.v17-carnet summary small { display: block; color: var(--muted); }
