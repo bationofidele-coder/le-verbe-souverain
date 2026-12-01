@@ -52,7 +52,7 @@ votre téléphone ou votre ordinateur.
    · Accueil recentré sur la séance du jour ; police de lecture plus nette.
 
 7. NOUVEAUTÉS DE LA VERSION 12
-   · La voix du coach est la voix française de votre appareil (naturelle). Sur le S24,
+   · La voix du coach est la voix française de votre appareil (naturelle). Sur le S23,
      choisissez « Google français » dans la carte « La voix du coach » de l'accueil ;
      sur Windows, « Hortense » ou « Julie ». La voix enregistrée reste disponible.
    · Chaque exercice commence par une consigne complète, parlée et réécoutable
@@ -79,7 +79,7 @@ votre téléphone ou votre ordinateur.
    · Le minuteur d'étape ne vous pousse plus dehors : seul compte le temps total.
    · Voix plus douce : phrases courtes, débit réglable (accueil, « La voix du coach »).
    · Mise à jour automatique : l'application se met à jour d'elle-même, sur ordinateur
-     et sur le S24, entre deux séances (jamais pendant une séance).
+     et sur le S23, entre deux séances (jamais pendant une séance).
 
 9. NOUVEAUTÉS DE LA VERSION 14
    · Séance façon leçon courte : chaque étape tient en une icône, un titre et une ligne.
@@ -97,7 +97,7 @@ votre téléphone ou votre ordinateur.
    · Durées : séance complète 28 à 30 minutes ; express 9 min 45 (respiration, visage,
      prise filmée, débrief, bilan).
    · Voix la plus naturelle : sur ordinateur, ouvrez l'application avec Microsoft Edge
-     (voix « Vivienne » ou « Denise ») ; sur le S24, moteur de synthèse Google, voix
+     (voix « Vivienne » ou « Denise ») ; sur le S23, moteur de synthèse Google, voix
      Français (France) en haute qualité.
 
 10. NOUVEAUTÉS DE LA VERSION 15 : UN VRAI COACH
@@ -169,3 +169,14 @@ votre téléphone ou votre ordinateur.
      7 jours. Les séances express et les entraînements libres n'y touchent pas.
    · Accueil : « Votre cours du jour » et un indicateur de continuité (rappels réussis,
      sujets menés, étape du fil).
+
+14. VERSION 19 : FINITION « À LA APPLE »
+   · Typographie système fine (San Francisco sur Apple, Inter ailleurs), titres serrés,
+     petits libellés en minuscules au lieu des capitales espacées.
+   · Cartes sans contour, ombre à peine visible ; listes regroupées avec filets fins.
+   · Un seul bouton plein par écran ; les autres sont teintés, sans relief.
+   · Barre d'onglets et barre d'action translucides ; apparition douce des cartes,
+     léger enfoncement des boutons au toucher (désactivé si le système réduit les animations).
+   · Accueil désencombré : studio, voix du coach, semaine et rendez-vous rangés dans
+     « Réglages et programme », un volet qui se replie et se souvient de son état.
+   · Mode sombre revu (noir profond, gris Apple). Testé au format Galaxy S23 et PC.
