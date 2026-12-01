@@ -96,12 +96,12 @@ CARD.debat = function (c) {
         '<label class="v17-field">' + (T.motions.length ? "Ou votre propre sujet" : "Votre sujet") + '<input type="text" data-v17="motion" maxlength="200" placeholder="Ex. : Faut-il une monnaie commune en Afrique de l’Ouest ?" value="' + esc(T.motions.includes(r.motion) ? "" : r.motion || "") + '"></label>';
       h += '<h3 class="v15-h3">3 · Votre position</h3><div class="v17-chips">' + [["pour", "Je suis pour"], ["contre", "Je suis contre"]].map(([v, l]) => '<button class="' + (r.side === v ? "on" : "") + '" data-act="v17-side" data-v="' + v + '">' + l + '</button>').join("") + '</div><label class="v17-field">Votre thèse en une phrase (facultatif)<input type="text" data-v17="these" maxlength="200" value="' + esc(r.these || "") + '"></label>';
     }
-    return h + (r.theme && r.motion && r.side ? '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v17-fiche">Voir la fiche du sujet</button>' : "");
+    return h + (r.theme && r.motion && r.side ? '<button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v17-fiche">Voir la fiche du sujet</button>' : "");
   }
   if (r.ph === "fiche") {
     h += subj(r) + '<div class="v17-fiche"><span>Ce qu’il faut savoir</span>' + (r.facts && r.facts.length ? '<ul>' + r.facts.map(f => '<li>' + fr(f[0]) + (f[1] ? '<small>' + fr(f[1]) + '</small>' : "") + '</li>').join("") + '</ul>' : '<p>' + (r.factsLoading ? "L’expert prépare la fiche…" : "Sujet libre : appuyez-vous sur des faits que vous pouvez sourcer.") + '</p>') + '</div>';
     h += '<ol class="v15-next"><li><b>1</b>30 secondes : votre thèse, deux preuves, la réponse à l’objection attendue.</li><li><b>2</b>Ouverture de 60 s, puis 3 répliques de 45 s et une conclusion de 30 s.</li><li><b>3</b>Après chaque réplique adverse, touchez « Répondre ».</li></ol>';
-    return h + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v17-turn">🎙️ Ouvrir le débat · 60 s</button>';
+    return h + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v17-turn">🎙️ Ouvrir le débat · 60 s</button>';
   }
   if (r.ph === "turns") {
     h += subj(r) + '<div class="v15-dlg">' + r.turns.map(t => '<div class="v15-bub ' + (t.me ? "me" : "them") + '"><span>' + (t.me ? "Vous" : "L’adversaire") + '</span>' + fr(t.t) + '</div>').join("") + (r.thinking ? '<div class="v15-bub them"><span>L’adversaire</span><i id="v17-stream">' + (r.stream ? fr(r.stream) : '<i class="v15-dots"><b></b><b></b><b></b></i>') + '</i></div>' : "") + '</div>';

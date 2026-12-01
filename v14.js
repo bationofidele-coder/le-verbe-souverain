@@ -291,7 +291,7 @@ const _vs14 = viewSession;
 viewSession = function () {
   let h = _vs14(); const x = cur(); if (!x || x.c.bilan) return h;
   h = h.replace(/<div class="v12-replay">[\s\S]*?<\/div>(?=<div class="cardx)/, "").replace(/<p class="v10-bridge">[\s\S]*?<\/p>/g, "");
-  if (!["blk", "fin", "mots", "video"].includes(x.cd.k) || !window.V16C) h = h.replace(/(<div class="cardx[^"]*" data-k="[^"]*">)/, "$1" + lead(x.cd, x.c));
+  if (!["blk", "fin", "mots", "video", "debat"].includes(x.cd.k) || !window.V16C) h = h.replace(/(<div class="cardx[^"]*" data-k="[^"]*">)/, "$1" + lead(x.cd, x.c));
   h = h.replace(/<details class="v12-struct" open>[\s\S]*?<\/details><\/details>/, STRUCT(x.c.info.pack.track));
   return h;
 };
