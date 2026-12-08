@@ -157,7 +157,7 @@ const SAY = {
   meteo: "Votre trac, de zéro à dix ?",
   souffle: "On respire avec la vidéo, trois minutes trente. Touchez Démarrer.",
   visage: "On réveille le visage. Touchez Démarrer.",
-  forge: "Prenez un crayon entre les dents. Chaque phrase trois fois : deux fois avec le crayon, une fois sans. Touchez Démarrer.",
+  forge: "La Forge. Prenez un crayon entre les dents. Le texte s’affiche : touchez « Je lis » en commençant, « J’ai fini » à la fin. Trois lectures : deux avec le crayon, une sans.",
   video: "Regardez la vidéo, puis dites ce que vous retenez.",
   rappel: "Retrouvez chaque mot de mémoire.",
   mots3: "Trois mots nouveaux. Faites une phrase avec chacun. Touchez Démarrer.",
@@ -291,7 +291,7 @@ const _vs14 = viewSession;
 viewSession = function () {
   let h = _vs14(); const x = cur(); if (!x || x.c.bilan) return h;
   h = h.replace(/<div class="v12-replay">[\s\S]*?<\/div>(?=<div class="cardx)/, "").replace(/<p class="v10-bridge">[\s\S]*?<\/p>/g, "");
-  if (!["blk", "fin", "mots", "video", "debat", "lien"].includes(x.cd.k) || !window.V16C) h = h.replace(/(<div class="cardx[^"]*" data-k="[^"]*">)/, "$1" + lead(x.cd, x.c));
+  if (!["blk", "fin", "mots", "video", "debat", "lien", "mots20", "conn20", "resti", "quiz20", "forge"].includes(x.cd.k) || !window.V16C) h = h.replace(/(<div class="cardx[^"]*" data-k="[^"]*">)/, "$1" + lead(x.cd, x.c));
   h = h.replace(/<details class="v12-struct" open>[\s\S]*?<\/details><\/details>/, STRUCT(x.c.info.pack.track));
   return h;
 };

@@ -7,15 +7,15 @@ window.V17C = (function () {
 // LE MENU : les compétences, groupées en familles
 // ---------------------------------------------------------------------
 const FAMILLES = [
-  ["Structurer", ["methode:prep", "methode:psa", "methode:recit", "methode:tas", "entretien"]],
-  ["Convaincre", ["debat", "nego", "leadership", "trac"]],
+  ["Structurer", ["methode:prep", "methode:psa", "methode:recit", "methode:tas", "entretien", "cr"]],
+  ["Convaincre", ["debat", "nego", "leadership", "reunion", "trac"]],
   ["Corps et voix", ["corps", "voix"]],
   ["Esprit", ["impro", "memoire", "attention", "vocab", "culture", "rappel"]]
 ];
 const NOMS = {
   "methode:prep": "PREP · répondre en une minute", "methode:psa": "Problème · Solution · Action", "methode:recit": "Récit en 5 temps", "methode:tas": "Thèse · Antithèse · Synthèse",
   entretien: "Entretien d’embauche", debat: "Débat face-à-face", nego: "Négociation", leadership: "Leadership", trac: "Question hostile (le pont)",
-  corps: "Corps et regard", voix: "Voix et silences", impro: "Improvisation · agilité", memoire: "Mémoire (méthode des lieux)", attention: "Attention (n-back)", vocab: "Vocabulaire engagé", culture: "Culture générale", rappel: "Rappel de la semaine"
+  corps: "Corps et regard", voix: "Voix et silences", impro: "Improvisation · agilité", memoire: "Mémoire (méthode des lieux)", attention: "Écoute active (reformuler)", cr: "Compte rendu de réunion", reunion: "Animer une réunion", vocab: "Vocabulaire engagé", culture: "Culture générale", rappel: "Rappel de la semaine"
 };
 
 // ---------------------------------------------------------------------
@@ -37,7 +37,9 @@ const REF = {
   voix: { expert: "La coach vocale", sources: "Niebuhr, Voße et Brem, Computers in Human Behavior (2016) ; Goldman-Eisler, Psycholinguistics (1968), sur les pauses." },
   impro: { expert: "L’improvisateur", sources: "Johnstone, Impro (1979) ; Minto (1987)." },
   memoire: { expert: "Le mnémoniste", sources: "Dresler et al., Neuron (2017) ; Roediger et Karpicke, Psychological Science (2006) ; Cepeda et al., Psychological Bulletin (2006)." },
-  attention: { expert: "Le coach d’attention", sources: "Jaeggi et al., PNAS (2008) ; Melby-Lervåg et Hulme (2013, 2016) : effets surtout sur des tâches proches." },
+  attention: { expert: "Le médiateur", sources: "Rogers et Farson, Active Listening (1957) ; Melby-Lervåg et Hulme (2013), sur les limites de l’entraînement de la mémoire de travail." },
+  cr: { expert: "Le chef de cabinet", sources: "Minto, The Pyramid Principle (1987)." },
+  reunion: { expert: "L’animateur", sources: "Pratique professionnelle : cadre, parole, clôture (objectif, ordre du jour, décisions datées)." },
   vocab: { expert: "Le lexicologue", sources: "Roediger et Karpicke (2006) ; Cepeda et al. (2006), répétition espacée." },
   culture: { expert: "Le professeur d’histoire", sources: "Slamecka et Graf (1978), effet de génération." },
   rappel: { expert: "Le mnémoniste", sources: "Roediger et Karpicke (2006) ; Cepeda et al. (2006)." },

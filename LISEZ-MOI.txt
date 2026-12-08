@@ -180,3 +180,41 @@ votre téléphone ou votre ordinateur.
    · Accueil désencombré : studio, voix du coach, semaine et rendez-vous rangés dans
      « Réglages et programme », un volet qui se replie et se souvient de son état.
    · Mode sombre revu (noir profond, gris Apple). Testé au format Galaxy S23 et PC.
+
+15. VERSION 20 : SÉANCE REFONDUE (ARENA 4, formule greffée 93/100)
+   Séance de 30 min : météo, lien avec hier, souffle 3 min 30, visage, Forge, 5 mots,
+   5 connecteurs, vidéo du maître, restitution 1 min, deux blocs de parole, quiz, bilan.
+   · Respiration : la vidéo 4-4-8 (3 min 30) reste à chaque séance. Son audio YouTube
+     n'est pas extrait (droits d'auteur et conditions d'utilisation de YouTube). À la
+     place, dans « Hors ligne, calibrage, votre audio » : un jumeau hors ligne au même
+     rythme (sons montant, tenu, descendant, vibration), un calibrage (touchez 10 fois
+     pendant la vidéo, le jumeau prend votre rythme), l'import de votre propre audio
+     (30 Mo au plus, gardé sur l'appareil). Sans réseau, le jumeau prend le relais.
+   · Vocabulaire : 5 mots ou expressions par séance (3 nouveaux, 2 à revoir), avec
+     définition, exemple, puis VOTRE phrase (écrite ou dictée), vérifiée par le coach.
+     Répétition espacée (boîtes 1, 2, 4, 7, 15 et 30 jours). Quiz à trous en fin de
+     séance, avec deux intrus ; un mot manqué revient le lendemain avec votre phrase.
+   · Connecteurs : 5 par jour, classés par fonction (ajouter, opposer, conclure...),
+     avec nuance, construction et piège. Rappel en 3 choix pour ceux à revoir, puis
+     votre phrase. Les mots du jour sont proposés pour la construire. Chaque réemploi
+     d'un mot ou d'un connecteur pendant vos prises de parole est signalé.
+   · La Forge (virelangues) : rien n'est lu à voix haute. Le texte s'affiche, le chrono
+     tourne seulement entre « Je lis » et « J'ai fini ». Trois lectures : lente avec
+     crayon, naturelle avec crayon, rapide sans crayon. Vos virelangues sont rangés en
+     4 phases (pièges et percussions, gymnastique labiale, endurance, éloquence
+     théâtrale) ; une phase par jour, en roulement. Meilleurs temps conservés.
+   · Prises de parole : le coach donne la consigne AVANT. Le bouton « Je suis prêt »
+     s'active à la fin de la consigne, qu'on peut réécouter.
+   · Nouveaux exercices : le compte rendu (un récit à lire, puis à restituer à un
+     destinataire, l'essentiel d'abord) et l'animation de réunion (objectif, ordre du
+     jour, tension à gérer, décision et suite).
+   · Après la vidéo du maître : restitution d'une minute, notée par le coach.
+   · L'attention : l'exercice n-back est remplacé par l'écoute active. Vous écoutez
+     une intervention sans notes, puis vous la reformulez fidèlement.
+   · Analyse fidèle : avant l'analyse, « Voici ce que j'ai entendu » affiche la
+     transcription ; un mot mal compris se corrige. Le coach ne juge que ce qui y
+     figure et le dit quand la transcription est partielle.
+   · Voix : lecture naturelle (heures, sigles, flèches et symboles convertis en mots).
+   · « Passer » en haut de chaque étape, avec la raison (ennui, panne, manque de temps).
+   · Interface : une couleur fine par module (souffle, forge, mots, connecteurs),
+     sombre revu, testée au format Galaxy S23 et PC.
