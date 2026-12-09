@@ -107,4 +107,8 @@ function hush15() { if (V9.hush15) V9.hush15(); }
 // 3. Le contexte isolé : aucune lecture risquée ne doit casser l'accueil
 // ---------------------------------------------------------------------
 try { navigator.serviceWorker; } catch (e) { try { Object.defineProperty(Navigator.prototype, "serviceWorker", { get: () => undefined, configurable: true }); } catch (_) { } }
+// ---------------------------------------------------------------------
+// 4. L'accueil affiche le vrai numéro de version
+// ---------------------------------------------------------------------
+if (typeof viewHome === "function") { const _h21 = viewHome; viewHome = function () { return String(_h21.apply(this, arguments)).replace(/Version \d+\.\d+/, "Version " + APP); }; }
 })();
