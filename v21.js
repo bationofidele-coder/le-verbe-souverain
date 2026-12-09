@@ -51,10 +51,25 @@ function videoOut(y) {
   document.body.appendChild(el); y.el = el;
   clearInterval(y.iv); y.iv = setInterval(() => y.tick(), 250);
 }
+// Si YouTube échoue (hors ligne, blocage, erreur), même panneau : jamais de chrono qui « valide » une vidéo non vue
+const _fail = Y.fail.bind(Y);
+Y.fail = function () { if (this.on && this.k === "video") return videoOut(this); return _fail(); };
 // Le minuteur ne tourne qu'une fois la vidéo ouverte
 document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('[data-act="v21-yt-open"]'); if (a && Y.on && Y.phase === "out") { Y.playing = true; const h = $("#v14-m-hint"); if (h) h.textContent = "Revenez ici à la fin de l’extrait."; } }, true);
 const _tick = Y.tick.bind(Y);
 Y.tick = function () { if (this.phase === "out") { const now = performance.now(), dt = (now - this.last) / 1000; this.last = now; if (this.playing) this.acc += dt; const left = Math.max(0, this.o.total - this.acc), t = $("#v14-m-t"), bar = $("#v14-m-bar"); if (t) t.textContent = fmtSec(Math.ceil(left)); if (bar) bar.style.width = Math.min(100, this.acc / this.o.total * 100) + "%"; return; } return _tick(); };
+
+// ---------------------------------------------------------------------
+// 4. « Structurer » : le contexte du jour en tête du bloc 1
+// ---------------------------------------------------------------------
+try {
+  const K = V9.K15, SP = V9.SPEC15;
+  if (K && K.SK && K.SK.structurer) K.SK.methode = Object.assign({}, K.SK.methode || {}, { t: K.SK.structurer.t, ic: K.SK.structurer.ic });
+  if (SP && SP.methode && K && K.CTX21) {
+    const _line = SP.methode.line;
+    SP.methode.line = c => { let m = ""; try { m = (c.res.v15 && c.res.v15.content && c.res.v15.content.methode || {}).m || (V9.plan15(c).find(x => x[0] === "methode") || [])[1]; } catch (e) { } const X = Object.values(K.CTX21).find(x => x.m === m); return (X ? "Contexte : " + X.ctx + " · " : "") + _line(c); };
+  }
+} catch (e) { }
 
 // ---------------------------------------------------------------------
 // 3. Le contexte isolé : aucune lecture risquée ne doit casser l'accueil

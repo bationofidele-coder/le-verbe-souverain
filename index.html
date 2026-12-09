@@ -12,7 +12,7 @@
 @font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
 </style>
-<link rel="stylesheet" href="v9.css">
+<link rel="stylesheet" href="v9.css?v=21">
 <style>
 /* Concept : un carnet d'orateur sahélien. Indigo des teintures, ocre du kola, papier légèrement bleuté.
    Une colonne de lecture, un seul geste fort par écran (le grand numéro, le cercle du souffle). */
@@ -519,8 +519,9 @@ a.btn { text-decoration: none; }
 .span-list.res li.ok { color: var(--ok); font-weight: 700; } .span-list.res li.ko { color: var(--bad); text-decoration: line-through; }
 
 </style>
-<link rel="stylesheet" href="v19.css">
-<link rel="stylesheet" href="v20.css">
+<link rel="stylesheet" href="v19.css?v=21">
+<link rel="stylesheet" href="v20.css?v=21">
+<link rel="stylesheet" href="v21.css?v=21">
 <div id="app"><main id="main" aria-live="polite"><section class="card"><p class="muted">Chargement de votre parcours…</p></section></main></div>
 <nav id="nav" aria-label="Navigation principale"><div class="in">
 <button data-act="go" data-r="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg><span>Aujourd’hui</span></button>
@@ -530,6 +531,12 @@ a.btn { text-decoration: none; }
 <button data-act="go" data-r="lib"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C7 4 10 4 12 6c2-2 5-2 8-.5V19c-3-1.5-6-1.5-8 .5-2-2-5-2-8-.5z"/><path d="M12 6v13.5"/></svg><span>Ressources</span></button>
 </div></nav>
 <div id="toast" role="status" hidden></div>
+<script>
+// v21 · garde-fous posés avant tout le reste
+window.__LE = [];
+addEventListener("error", function (e) { var t = e.target, f = (t && t.src) || e.filename || ""; if (/\/v\d+[^/]*\.js/.test(f)) window.__LE.push(f.replace(/^.*\//, "").replace(/\?.*$/, "") + (e.lineno ? ":" + e.lineno : " (non chargé)")); }, true);
+try { void navigator.serviceWorker; } catch (e) { try { Object.defineProperty(navigator, "serviceWorker", { value: undefined, configurable: true }); } catch (e2) { } }
+</script>
 <script>
 const AUD_IX = {};
 const AUD_LIST = ["c-act1", "c-act2", "c-act3", "c-act4", "c-bilan", "c-bilan7", "c-bravo", "c-breath", "c-breathDone", "c-capsule", "c-coh", "c-dire", "c-empan", "c-empty", "c-film", "c-fin30", "c-hold", "c-in", "c-meteo", "c-mot", "c-mots3", "c-out", "c-po0", "c-po1", "c-po2", "c-po3", "c-po4", "c-po5", "c-posture", "c-prep", "c-prescrit", "c-prise1", "c-prise2", "c-question", "c-rappel", "c-roulette", "c-souffle", "c-vire", "c-visu", "c-welcome", "c8-bilan7", "c8-empan", "c8-empan2", "c8-forge", "c8-meteo", "c8-modele", "c8-mots3", "c8-prescrit", "c8-question", "c8-rappel", "c8-souffle", "c8-studio", "c8-suite", "cap1", "cap2", "cap3", "cap4", "cap5", "d-ancrage", "d-avant", "d-ecoute", "d-entonnoir", "d-humour", "d-intensites", "d-interets", "d-metronome", "d-motimpose", "d-objections", "d-ouvertures", "d-palais", "d-prep", "d-rapide", "d-recadrage", "d-recit5", "d-regard", "d-relais", "m1", "m2", "m3", "m5", "nego4", "q0-0", "q0-1", "q0-2", "q0-3", "q0-4", "q0-5", "q0-6", "q0-7", "q0-8", "q0-9", "q1-0", "q1-1", "q1-2", "q1-3", "q1-4", "q1-5", "q1-6", "q1-7", "q1-8", "q1-9", "q2-0", "q2-1", "q2-2", "q2-3", "q2-4", "q2-5", "q2-6", "q2-7", "q2-8", "q2-9", "s1-dire", "s1-ex", "s1-prise", "s1-q", "s1-tech", "s1-w0", "s1-w1", "s1-w2", "s2-dire", "s2-ex", "s2-prise", "s2-q", "s2-tech", "s2-w0", "s2-w1", "s2-w2", "s3-dire", "s3-ex", "s3-prise", "s3-q", "s3-tech", "s3-w0", "s3-w1", "s3-w2", "s4-dire", "s4-ex", "s4-prise", "s4-q", "s4-tech", "s4-w0", "s4-w1", "s4-w2", "s5-dire", "s5-ex", "s5-prise", "s5-q", "s5-tech", "s5-w0", "s5-w1", "s5-w2", "t0", "t1", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t2", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "v0", "v0f", "v1", "v1f", "v2", "v2f", "v3", "v3f", "v4", "v4f", "v5", "v5f", "x0", "x1", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x2", "x20", "x21", "x22", "x23", "x24", "x25", "x26", "x27", "x28", "x29", "x3", "x30", "x31", "x32", "x33", "x34", "x35", "x36", "x37", "x38", "x39", "x4", "x40", "x41", "x42", "x43", "x44", "x45", "x46", "x47", "x48", "x49", "x5", "x6", "x7", "x8", "x9"];
@@ -6268,23 +6275,47 @@ window.addEventListener("pagehide", () => { Media.clearAll(); if (S.cur) { stopC
 boot();
 
 </script>
-<script src="v9.js"></script>
-<script src="v10.js"></script>
-<script src="v11.js"></script>
-<script src="v12-content.js"></script>
-<script src="v12.js"></script>
-<script src="v13.js"></script>
-<script src="v14.js"></script>
-<script src="v15-content.js"></script>
-<script src="v16-content.js"></script>
-<script src="v15.js"></script>
-<script src="v16.js"></script>
-<script src="v17-content.js"></script>
-<script src="v17.js"></script>
-<script src="v18.js"></script>
-<script src="v19.js"></script>
-<script src="v20-vire.js"></script>
-<script src="v20-content.js"></script>
-<script src="v20.js"></script>
+<script src="v9.js?v=21"></script>
+<script src="v10.js?v=21"></script>
+<script src="v11.js?v=21"></script>
+<script src="v12-content.js?v=21"></script>
+<script src="v12.js?v=21"></script>
+<script src="v13.js?v=21"></script>
+<script src="v14.js?v=21"></script>
+<script src="v15-content.js?v=21"></script>
+<script src="v16-content.js?v=21"></script>
+<script src="v15.js?v=21"></script>
+<script src="v16.js?v=21"></script>
+<script src="v17-content.js?v=21"></script>
+<script src="v17.js?v=21"></script>
+<script src="v18.js?v=21"></script>
+<script src="v19.js?v=21"></script>
+<script src="v20-vire.js?v=21"></script>
+<script src="v20-content.js?v=21"></script>
+<script src="v20.js?v=21"></script>
+<script src="v21-content.js?v=21"></script>
+<script src="v21.js?v=21"></script>
+<script>
+// v21 · contrôle d'intégrité : toutes les couches doivent être là, à la bonne version
+(function () {
+  var need = ["V9", "V12C", "V15C", "V16C", "V17C", "V20V", "V20S", "Breath20", "__v21"], miss = need.filter(function (k) { return !window[k]; });
+  if (window.V15C && !window.V15C.CTX21) miss.push("V15C.CTX21");
+  if (!window.V9 || window.V9.version !== "21.0") miss.push("version " + (window.V9 && window.V9.version));
+  var bad = miss.concat(window.__LE || []);
+  window.__integrity = bad;
+  if (!bad.length) { try { sessionStorage.removeItem("vs-reload-21"); } catch (e) { } return; }
+  var again = false; try { again = sessionStorage.getItem("vs-reload-21") === "1"; sessionStorage.setItem("vs-reload-21", "1"); } catch (e) { again = true; }
+  if (!again) {
+    var go = function () { location.reload(); };
+    try { var sw = navigator.serviceWorker; if (sw && sw.getRegistration) { sw.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () { }); setTimeout(go, 3500); return; } } catch (e) { }
+    setTimeout(go, 300); return;
+  }
+  var d = document.createElement("div"); d.className = "v21-broken"; d.setAttribute("role", "alert");
+  d.innerHTML = "<b>Mise à jour incomplète.</b> Une partie de l’application n’a pas été chargée : la séance risque d’être l’ancienne. Rechargez la page (Ctrl + Maj + R sur PC). <button type=\"button\">Recharger</button><small></small>";
+  d.querySelector("small").textContent = " Détail : " + bad.slice(0, 4).join(" · ");
+  d.querySelector("button").onclick = function () { try { sessionStorage.removeItem("vs-reload-21"); } catch (e) { } location.reload(); };
+  document.body.insertBefore(d, document.body.firstChild);
+})();
+</script>
 
 </body></html>

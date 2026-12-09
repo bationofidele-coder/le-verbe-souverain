@@ -294,7 +294,7 @@ function pick(kind, nNew, nDue, famDiff) {
 }
 function gradeId(kind, id, good) { const st = store(kind), v = st.b[id] || { box: -1, n: 0 }; v.box = good ? Math.min(BOX.length - 1, (v.box < 0 ? 0 : v.box + 1)) : 0; v.due = DAY() + BOX[v.box]; v.n = (v.n || 0) + 1; v.ok = good; st.b[id] = v; }
 V9.lex20 = { LEX, CONN, store, pick, gradeId };
-const dayIds = (c, kind) => { const r = R(kind === "lex" ? "mots20" : "conn20"); if (!r.ids) { const ex = !!c.express; r.ids = kind === "lex" ? pick("lex", ex ? 2 : 3, ex ? 3 : 2) : pick("conn", ex ? 1 : 2, ex ? 2 : 3, true); const st = store(kind); r.was = {}; r.ids.forEach(id => { if (st.b[id]) r.was[id] = st.b[id].box + 1; }); saveSess(); } return r.ids; };
+const dayIds = (c, kind) => { const r = R(kind === "lex" ? "mots20" : "conn20"); if (!r.ids) { const ex = !!c.express; const st0 = store(kind), nd = Object.keys(st0.b).filter(id => st0.b[id].due <= DAY()).length, nNew = nd > 8 ? 1 : nd > 4 ? 2 : (kind === "lex" ? (ex ? 2 : 3) : (ex ? 1 : 2)); /* v21 : plus de révisions dues, moins de nouveautés : la file ne sature plus */ r.ids = kind === "lex" ? pick("lex", nNew, 5 - nNew) : pick("conn", nNew, (ex ? 3 : 4) - nNew, true); const st = store(kind); r.was = {}; r.ids.forEach(id => { if (st.b[id]) r.was[id] = st.b[id].box + 1; }); saveSess(); } return r.ids; };
 const motsDuJour20 = c => dayIds(c, "lex").map(id => byId(LEX, id)).filter(Boolean);
 const connDuJour20 = c => dayIds(c, "conn").map(id => byId(CONN, id)).filter(Boolean);
 V9.motsDuJour20 = motsDuJour20; V9.connDuJour20 = connDuJour20;
@@ -388,7 +388,7 @@ CARD.resti = function (c) {
   h += '<ol class="v15-next"><li><b>1</b>L’idée centrale, en une phrase</li><li><b>2</b>Deux conseils, avec les mots de l’orateur</li><li><b>3</b>Ce que vous en ferez, dès aujourd’hui</li></ol>';
   if (r.fb) return h + r.fbHtml + '<div class="v12-done">✓ Restitution faite</div>';
   if (r.wait) return h + '<div class="v15-wait"><span class="pulse"></span><b>Votre coach vous écoute…</b></div>';
-  return h + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v20-resti"' + (r.briefOk ? "" : " disabled") + '>' + (r.briefOk ? "🎙️ Je restitue · 1:00" : "Écoutez la consigne…") + '</button>';
+  return h + (r.unheard ? '<p class="v15-note">Je n’ai presque rien entendu : cette prise n’est pas notée. Vérifiez le micro, puis recommencez.</p>' : "") + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v20-resti"' + (r.briefOk || r.unheard ? "" : " disabled") + '>' + (r.briefOk || r.unheard ? "🎙️ " + (r.unheard ? "Recommencer" : "Je restitue") + " · 1:00" : "Écoutez la consigne…") + '</button>';
 };
 async function resti(c) {
   const r = R("resti"), v = vidOf(c);
@@ -396,6 +396,9 @@ async function resti(c) {
   if (res.cancelled) return render();
   r.wait = true; saveSess(); render();
   const t = res.text || "", w = nWords(t), kw = V9.kwOf20(v.why), hit = V9.kwHit20(kw, t);
+  // v21 : une restitution non entendue n'est jamais notée
+  if (w < 5) { r.wait = false; r.unheard = true; saveSess(); render(); say([{ text: "Je n’ai presque rien entendu. Vérifiez le micro, puis recommencez la restitution." }]); return; }
+  r.unheard = false;
   let fb = null;
   if (ia() && w >= 5) { try { fb = await V9.ask15("Tu es un coach de prise de parole exigeant. L’orateur vient de regarder « " + v.t + " » de " + v.who + ". Message central de la vidéo, connu : « " + v.why + " ». Question de contrôle : « " + v.q + " ». En une minute, il devait restituer l’idée centrale, deux conseils, et ce qu’il en fera. Transcription EXACTE de sa restitution : « " + t.slice(0, 3000) + " ». Juge UNIQUEMENT d’après cette transcription et le message central connu ; ne présume pas du reste de la vidéo, que tu n’as pas vue. Réponds UNIQUEMENT en JSON : {\"score\": entier 0 à 10, \"verdict\": \"une phrase\", \"force\": \"une phrase\", \"corriger\": \"une phrase concrète\", \"dire\": \"30 mots maximum, à voix haute\"}", "quick"); } catch (e) { fb = null; } }
   if (!fb || typeof fb.score !== "number") fb = { score: Math.max(1, Math.min(10, Math.round((hit ? 5 : 2) + Math.min(4, w / 30)))), verdict: hit ? "L’idée centrale est là." : "L’idée centrale n’apparaît pas clairement.", force: w > 60 ? "Vous avez tenu la minute." : "Vous vous êtes lancé.", corriger: hit ? "Ajoutez ce que vous en ferez aujourd’hui, en une phrase datée." : "Commencez par l’idée centrale : « " + v.why + " »", dire: hit ? "Bien : l’idée centrale est là." : "Retenez l’idée centrale : " + v.why, local: true };

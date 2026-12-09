@@ -85,8 +85,9 @@ function hush() { sayTok++; hl(null); try { Voice.stop(); } catch (e) { } try { 
 const Dict = {
   on: false, stopping: false, fin: [], part: "",
   begin() {
+    this.fin = []; this.part = "";
     if (!C.dict || C.dictOff) return false;
-    this.fin = []; this.part = ""; this.on = true;
+    this.on = true;
     try { C.dict.start({ language: "fr-FR" }).catch(e => { this.on = false; const c = e && e.code; if (c === "not_granted" || c === "unavailable") C.dictOff = true; }); } catch (e) { this.on = false; return false; }
     return true;
   },
@@ -160,14 +161,14 @@ async function ask(prompt, tier) {
     return await Promise.race([C.sample.json(prompt, { modelTier: tier || "quick", cache: false }), wait(tier === "default" ? 150000 : 40000).then(() => { throw new Error("timeout"); })]);
   } catch (e) { if (e && e.code === "not_granted") C.sampleOff = true; throw e; }
 }
-const FB_SCHEMA = '{"score": entier de 0 à 10, "verdict": "une phrase", "parties": [{"n": "nom de la partie", "ok": true ou false, "note": "8 mots max", "preuve": "citation EXACTE et courte de sa transcription qui justifie le jugement, ou chaîne vide"}], "appliquee": true ou false (deuxième tentative seulement), "force": "ce qui marche, une phrase", "corriger": "LA correction prioritaire, une phrase concrète", "dites": "une phrase modèle améliorée que l’orateur aurait pu dire, tirée de son propre discours", "dire": "ce que le coach dit à voix haute : 45 mots maximum, tutoiement interdit, chaleureux et précis"}';
+const FB_SCHEMA = '{"score": entier de 0 à 10, "verdict": "une phrase", "parties": [{"n": "nom de la partie", "ok": true ou false, "note": "8 mots max", "preuve": "citation EXACTE et courte de sa transcription qui justifie le jugement, ou chaîne vide"}], "appliquee": true ou false (deuxième tentative seulement), "force": "ce qui marche, une phrase", "corriger": "LA correction prioritaire, une phrase concrète", "position_orateur": "sa thèse ou son idée principale, reformulée fidèlement en une phrase", "modele": [un objet par partie attendue, dans l’ordre : {"n": "nom exact de la partie", "texte": "une ou deux phrases prononçables, à la première personne, avec SES idées, faits et chiffres"}], "dites": "la phrase la plus forte du modèle", "dire": "ce que le coach dit à voix haute : 45 mots maximum, tutoiement interdit, chaleureux et précis"}';
 async function coachFeedback(b, text, extra, second) {
   const ctx = b.spec.fbCtx(b), parts = (b.spec.parts ? b.spec.parts(b) : []).map(p => p[0]);
   const pd = (b.spec.parts ? b.spec.parts(b) : []).map(p => p[0] + (p[1] ? " (" + p[1] + ")" : "")).join(" ; ");
   const prompt = "Tu es un coach de prise de parole francophone de très haut niveau. " + PROFIL + "\n\nExercice : " + ctx + "\n" + (pd ? "Parties attendues, dans l’ordre : " + pd + ".\n" : "") + (extra ? "Mesures : " + extra + "\n" : "") +
     "Barème du score sur 10 : parties présentes et claires (jusqu’à 5), conclusion nette conforme à la méthode (2), débit, pauses et absence de « euh » d’après les mesures (2), précision et force du vocabulaire (1).\n" +
-    (second ? "C’est la DEUXIÈME tentative. Première tentative : « " + String(b.r.t1 || "").slice(0, 1500) + " ». La correction demandée était : « " + second + " ». Indique dans \"appliquee\" si elle a été appliquée.\n" : "") +
-    "\nTranscription automatique de ce qu’il a dit" + (b.r && b.r.edited ? " (relue et corrigée par lui)" : "") + " :\n« " + String(text || "").slice(0, 4000) + " »\n\nRÈGLES STRICTES : juge UNIQUEMENT ce qui figure dans cette transcription. N’invente aucun propos, ne suppose rien qu’il n’a pas dit. Chaque « preuve » est une citation EXACTE de la transcription. Une partie n’est « ok » que si tu peux la citer. Les mesures sont des faits : ne les contredis pas. Si la transcription est signalée partielle, dis-le dans le verdict. Évalue selon la méthode, cite ses mots. Réponds UNIQUEMENT en JSON valide, en français : " + FB_SCHEMA;
+    (second ? "C’est la DEUXIÈME tentative : il devait REDIRE la version modèle avec ses mots, dans l’ordre des parties. Première tentative : « " + String(b.r.t1 || "").slice(0, 1500) + " ». La correction demandée était : « " + second + " »." + (b.r.fb1 && b.r.fb1.modele && b.r.fb1.modele.length ? " Version modèle proposée : « " + b.r.fb1.modele.map(p => p.n + " : " + p.texte).join(" | ") + " »." : "") + " Indique dans \"appliquee\" si la correction est appliquée ; juge surtout l’ordre des parties et la netteté de la conclusion, pas la récitation mot à mot.\n" : "") +
+    "\nTranscription automatique de ce qu’il a dit" + (b.r && b.r.edited ? " (relue et corrigée par lui)" : "") + " :\n« " + String(text || "").slice(0, 4000) + " »\n\nRÈGLES STRICTES : juge UNIQUEMENT ce qui figure dans cette transcription. N’invente aucun propos, ne suppose rien qu’il n’a pas dit. Chaque « preuve » est une citation EXACTE de la transcription. Une partie n’est « ok » que si tu peux la citer. Les mesures sont des faits : ne les contredis pas. Si la transcription est signalée partielle, dis-le dans le verdict. Évalue selon la méthode, cite ses mots.\n\nVERSION MODÈLE (champ \"modele\") : réécris SA prise de parole telle qu’elle aurait dû être, " + (parts.length ? "en exactement " + parts.length + " parties, dans cet ordre : " + parts.join(", ") + ". " : "en deux à quatre temps. ") + "RÈGLES : garde SA position (\"position_orateur\") et ne la change JAMAIS, même si tu la trouves discutable ; reprends ses idées, ses faits et ses chiffres ; pour un compte rendu ou une reformulation, prends les faits exacts du récit ; n’invente aucun chiffre ni aucun fait : s’il en manque un, écris [votre chiffre] ou [votre exemple] ; une ou deux phrases par partie, à la première personne, prononçables à voix haute ; place les connecteurs du jour s’il y en a ; le modèle applique la correction prioritaire ; longueur totale prononçable dans la durée visée (environ 2,3 mots par seconde). Réponds UNIQUEMENT en JSON valide, en français : " + FB_SCHEMA;
   const j = await ask(prompt, "quick");
   if (!j || typeof j !== "object") throw new Error("json");
   j.score = clamp(Math.round(Number(j.score) || 0), 0, 10);
@@ -175,7 +176,9 @@ async function coachFeedback(b, text, extra, second) {
   const nt = norm(String(text || "")).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ");
   const inText = q => { const k = norm(String(q || "")).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); return k.length > 3 && nt.includes(k); };
   j.parties = Array.isArray(j.parties) ? j.parties.slice(0, 8).map(p => ({ n: String(p.n || ""), ok: !!p.ok, note: String(p.note || ""), preuve: inText(p.preuve) ? String(p.preuve) : "" })) : [];
-  ["verdict", "force", "corriger", "dites", "dire"].forEach(k => j[k] = String(j[k] || ""));
+  ["verdict", "force", "corriger", "dites", "dire", "position_orateur"].forEach(k => j[k] = String(j[k] || ""));
+  j.modele = Array.isArray(j.modele) ? j.modele.filter(p => p && typeof p.texte === "string" && p.texte.trim().length > 6).slice(0, 8).map((p, i) => ({ n: String(p.n || parts[i] || ""), texte: String(p.texte).trim() })) : [];
+  if (j.modele.length < 2) j.modele = [];
   if (second) j.appliquee = !!j.appliquee;
   return j;
 }
@@ -194,7 +197,8 @@ function localFeedback(b, text, extra) {
   const okN = ps.filter(p => p.ok).length, miss = ps.find(p => !p.ok);
   const score = clamp(Math.round((parts.length ? okN / parts.length * 6 : 4) + Math.min(3, w / 40) - Math.min(3, eu / 2) + 1), 0, 10);
   const corr = !w ? "Je n’ai rien entendu : vérifiez le micro, puis parlez plus près." : miss ? (((b.spec.parts(b).find(p => p[0] === miss.n) || [])[2]) ? "Ajoutez clairement la partie « " + miss.n + " » : " + b.spec.parts(b).find(p => p[0] === miss.n)[2] : "Travaillez d’abord ce point : « " + miss.n + " ».") : eu > 2 ? "Remplacez chaque « euh » par un silence." : "Gardez cette structure et ralentissez sur la phrase clé.";
-  return { score, verdict: w ? (okN === parts.length ? "La structure est là." : okN + " parties sur " + parts.length + " repérées.") : "Aucune parole détectée.", parties: ps, force: w > 30 ? "Vous avez tenu la durée." : "Vous avez osé vous lancer.", corriger: corr, dites: "", dire: (w ? "Bien. " : "") + corr, local: true };
+  const g = b.spec.guide ? b.spec.guide(b) : null, modele = Array.isArray(g) && g.length >= 2 ? g.map((t, i) => ({ n: parts[i] || "", texte: String(t) })) : [];
+  return { modele, modeleEx: !!modele.length, score, verdict: w ? (okN === parts.length ? "La structure est là." : okN + " parties sur " + parts.length + " repérées.") : "Aucune parole détectée.", parties: ps, force: w > 30 ? "Vous avez tenu la durée." : "Vous avez osé vous lancer.", corriger: corr, dites: "", dire: (w ? "Bien. " : "") + corr, local: true };
 }
 async function feedback(b, text, extra, second) {
   if (coachIA() && nWords(text) >= 3) { try { return await coachFeedback(b, text, extra, second); } catch (e) { } }
@@ -209,9 +213,13 @@ const qOrder = wk => [0, 1, 2, 0, 1, 2, 3, 4, 5, 0, 1, 2][(wk - 1) % 12];
 const weekPlan = c => { const wk = WEEK.n || 1, P = K.WEEK_PLAN[dayOf(c)]; return wk % 2 === 0 && K.WEEK_PLAN_B && K.WEEK_PLAN_B[dayOf(c)] ? K.WEEK_PLAN_B[dayOf(c)] : P; };
 const contratDu = c => { const K0 = P15().contrat; return K0 && !c.practice && K0.prepare && K0.prepare.methode && K0.n !== c.n && (K0.statut === "prepare" || K0.used === c.n) && Date.now() - (K0.at || 0) < 7 * 864e5 ? K0 : null; };
 V9.contratDu15 = contratDu;
-const withContrat = (c, L) => { const K0 = contratDu(c); if (!K0) return L; const m = ["methode", K0.prepare.methode.m]; if (L.some(x => x[0] === "methode")) return L.map(x => x[0] === "methode" ? m : x); return c.express ? L : L.slice(0, -1).concat([m]); };
+// v21 : le contrat du lendemain nourrit le sujet quand la méthode du jour est la même ; il ne remplace plus la méthode
+const withContrat = (c, L) => L;
+const blk1 = c => { const X = K.CTX21 && K.CTX21[dayOf(c)]; if (!X) return weekPlan(c)[0]; if (X.kind === "methode") return ["methode", X.m]; return [(WEEK.n || 1) % 2 ? "cr" : "reunion"]; };
+const rot21 = c => { const d = dayOf(c), L = [["entretien"], ["trac"], ["corps"], ["entretien"], ["nego"], ["leadership"], ["voix"], ["attention"], ["impro"], ["culture"]].filter(x => !(d === 3 && x[0] === "impro")); return L[(c.n || 1) % L.length]; };
+V9.blk1_21 = blk1;
 const rot2 = c => { const P = weekPlan(c), b1 = P[0][0]; const L = [["cr"], P[1], ["reunion"], P[2], ["attention"], b1 === "entretien" ? ["trac"] : ["entretien"]].filter(x => x[0] !== b1); return L[(c.n || 1) % L.length]; };
-const plan = c => (c.practice && c.practice.p ? [c.practice.p] : withContrat(c, c.express ? [weekPlan(c)[(c.n || 0) % 3]] : [weekPlan(c)[0], rot2(c)]));
+const plan = c => (c.practice && c.practice.p ? [c.practice.p] : withContrat(c, c.express ? [blk1(c)] : [blk1(c), rot21(c)]));
 function fallbackContent(c) {
   const n = c.n || 1, wk = WEEK.n || 1, P = P15(), out = {};
   plan(c).forEach(([kind, m]) => {
@@ -233,8 +241,8 @@ function contentPrompt(c, need) {
   const P = P15(), wk = WEEK.n || 1;
   const ask = [];
   need.forEach(([kind, m]) => {
-    if (kind === "methode" && contratDu(c)) return; // déjà préparé par le contrat du lendemain
-    if (kind === "methode") ask.push('"methode": {"sujet": "un sujet de discours précis, engagé, lié à son métier ou à l’actualité africaine, différent des précédents", "guide": [' + K.M[m].parts.length + ' phrases, une par partie (' + K.M[m].parts.map(p => p[0]).join(", ") + '), qui montrent concrètement quoi dire sur CE sujet ; uniquement des faits vérifiables, sinon formulés prudemment sans chiffre inventé]}');
+    if (kind === "methode" && contratDu(c) && contratDu(c).prepare.methode.m === m) return; // déjà préparé par le contrat du lendemain
+    if (kind === "methode") { const sj = m === "refut" ? "une motion de débat liée à son métier ou au Sahel, puis l’argument de son contradicteur, sous la forme exacte : Motion : « … » Votre contradicteur : « … »" : m === "qem" ? "une situation réaliste où on lui demande de parler à l’improviste (micro tendu, question imprévue en réunion, toast), en une phrase, avec la question posée" : m === "prep" ? "une question précise qu’on pourrait lui poser (bailleur, journaliste, élu, réunion), liée à son métier" : "un sujet de discours précis, engagé, lié à son métier ou à l’actualité africaine"; ask.push('"methode": {"sujet": "' + sj + ', différent des précédents", "guide": [' + K.M[m].parts.length + ' phrases, une par partie (' + K.M[m].parts.map(p => p[0]).join(", ") + '), qui forment ENSEMBLE une RÉPONSE MODÈLE prononçable à voix haute, à la première personne, sur CE sujet (jamais une consigne à l’impératif comme « Présentez… » ou « Donnez… ») ; uniquement des faits vérifiables, sinon formulés prudemment sans chiffre inventé]}'); }
     if (kind === "entretien") { const qi = qOrder(wk), E = K.ENTRETIEN[qi], parts = E.parts || K.M[E.m].parts; ask.push('"entretien": {"qi": ' + qi + ', "guide": [' + parts.length + ' phrases, une par partie (' + parts.map(p => p[0]).join(", ") + '), réponse modèle à la question « ' + E.q + ' » pour un poste de ' + K.POSTE + ']}'); }
     if (kind === "vocab" && false) ask.push('"vocab": {"mots": [3 objets {"m": "mot français rare et fort, à connotation politique ou d’engagement (ex. : incurie, forfaiture, spoliation, abnégation)", "def": "définition exacte en une phrase", "ex": "phrase d’exemple engagée, contexte Sahel ou développement"}], à ne PAS choisir parmi : ' + P.words.map(x => x.m).slice(-60).join(", ") + '}');
     if (kind === "culture") ask.push('"culture": {"t": "un thème de culture générale (histoire, géopolitique, économie, institutions, Afrique, climat), exact et vérifiable, différent de : ' + P.facts.slice(-12).join(" ; ") + '", "r": "récit de 110 à 140 mots, factuel, sans erreur", "f": [3 faits clés courts], "q": [3 éléments ["question", ["réponse A", "réponse B", "réponse C"], index de la bonne réponse 0-2]], "why": "en quoi c’est utile à un orateur engagé du Sahel, une phrase"}');
@@ -251,7 +259,7 @@ function contentPrompt(c, need) {
 }
 function validContent(kind, x, m) {
   try {
-    if (kind === "methode") return x && typeof x.sujet === "string" && Array.isArray(x.guide) && x.guide.length === K.M[m].parts.length && x.guide.every(s => typeof s === "string" && s.length > 8);
+    if (kind === "methode") return x && typeof x.sujet === "string" && Array.isArray(x.guide) && x.guide.length === K.M[m].parts.length && x.guide.every(s => typeof s === "string" && s.length > 8 && !/^\s*(«\s*)?(commencez|annoncez|présentez|donnez|expliquez|terminez|concluez|dites|posez|racontez|citez|proposez|montrez|rappelez|exposez|décrivez|énoncez|reformulez|réfutez|prouvez|affirmez)\b/i.test(s)) && (m !== "refut" || /contradicteur/i.test(x.sujet));
     if (kind === "entretien") { const E = K.ENTRETIEN[x.qi]; const parts = E && (E.parts || K.M[E.m].parts); return parts && Array.isArray(x.guide) && x.guide.length === parts.length; }
     if (kind === "vocab") return x && Array.isArray(x.mots) && x.mots.length === 3 && x.mots.every(w => w.m && w.def && w.ex);
     if (kind === "culture") return x && x.t && x.r && Array.isArray(x.f) && x.f.length >= 3 && Array.isArray(x.q) && x.q.length === 3 && x.q.every(q => Array.isArray(q) && Array.isArray(q[1]) && q[1].length === 3 && q[2] >= 0 && q[2] <= 2);
@@ -296,6 +304,7 @@ const SPEC = {
   methode: {
     title: c => K.M[cont(c, "methode").m].t, line: c => K.M[cont(c, "methode").m].use,
     parts: b => K.M[cont(b.c, "methode").m].parts,
+    guide: b => cont(b.c, "methode").guide,
     learn: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return subjBox("Votre sujet", x.sujet) + '<p class="v15-cap">Voici comment l’aborder, partie par partie :</p>' + partsBox(M.parts, x.guide, "g") + '<div class="v15-end"><span>Conclure</span>' + fr(M.end) + '</div>' + connBox(b.c) + litBox(M.lit); },
     intro: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return [{ text: "Méthode du jour : " + M.t + ". " + M.long.replace(/·/g, ",") + ". " + M.use }, { text: "Votre sujet : " + x.sujet }].concat(M.parts.map((p, i) => ({ text: p[0] + ". " + x.guide[i], id: "g" + i }))).concat([{ text: M.end + " À vous : touchez Démarrer." }]); },
     rec: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return { video: true, sec: M.sec, title: M.t, subj: x.sujet, parts: M.parts.map(p => p[0]) }; },
@@ -304,6 +313,7 @@ const SPEC = {
   entretien: {
     title: () => "Entretien d’embauche", line: c => { const E = K.ENTRETIEN[cont(c, "entretien").qi]; return "Question : « " + E.q + " »"; },
     parts: b => methodParts(b.c, "entretien"),
+    guide: b => cont(b.c, "entretien").guide,
     learn: b => { const x = cont(b.c, "entretien"), E = K.ENTRETIEN[x.qi], M = E.parts ? E : K.M[E.m]; return subjBox("La question du recruteur", E.q) + '<p class="v15-cap">Méthode : <b>' + fr(E.t || K.M[E.m].t) + '</b>. Réponse modèle, partie par partie :</p>' + partsBox(M.parts, x.guide, "g") + '<div class="v15-end"><span>Conclure</span>' + fr(E.end || K.M[E.m].end) + '</div>' + litBox(K.ENTRETIEN_LIT); },
     intro: b => { const x = cont(b.c, "entretien"), E = K.ENTRETIEN[x.qi], parts = E.parts || K.M[E.m].parts; return [{ text: "Entretien d’embauche. Le recruteur vous demande : " + E.q }, { text: "La bonne méthode ici : " + (E.t || K.M[E.m].t) + ". Écoutez une réponse modèle." }].concat(parts.map((p, i) => ({ text: p[0] + ". " + x.guide[i], id: "g" + i }))).concat([{ text: "À vous, avec votre parcours. Touchez Démarrer." }]); },
     rec: b => { const E = K.ENTRETIEN[cont(b.c, "entretien").qi]; return { video: true, sec: E.sec || K.M[E.m].sec, title: "Entretien", subj: E.q, parts: methodParts(b.c, "entretien").map(p => p[0]) }; },
@@ -417,10 +427,10 @@ SPEC.cr = {
   line: c => { const x = scenCR(c); return "Destinataire : " + (x ? x.destinataire : "votre responsable") + " · 90 secondes"; },
   parts: b => attParts((scenCR(b.c) || {}).attendus),
   learn: b => '<p class="v15-cap">Un compte rendu oral en quatre temps :</p>' + planList(CRP, "cr") + '<div class="v15-end"><span>Le piège</span>Écarter l’anecdote : seul ce qui sert la décision mérite d’être dit.</div>' + litBox(K.SK.cr.lit),
-  intro: b => { const x = scenCR(b.c) || {}; return [{ text: "Compte rendu. Vous allez lire le récit d’une réunion, puis le restituer de mémoire à " + (x.destinataire || "votre responsable") + "." }, { text: "Quatre temps : l’essentiel d’abord, les chiffres clés, les points ouverts, les suites.", id: "cr0" }, { text: "Touchez « Lire le récit »." }]; },
-  brief: (b, second) => { const x = scenCR(b.c) || {}; return second ? [{ text: "Deuxième essai, de mémoire. Votre correction : " + ((b.r.fb1 && b.r.fb1.corriger) || "l’essentiel d’abord.") }, { text: "Touchez « Je suis prêt »." }] : [{ text: "Lisez ce récit attentivement. Quand vous serez prêt, il disparaîtra et vous ferez le compte rendu à " + (x.destinataire || "votre responsable") + ", en une minute trente, l’essentiel d’abord." }]; },
-  briefBox: b => { const x = scenCR(b.c); return x && !b.r.bSecond ? '<div class="v20-recit"><span>Le récit · ' + fr(x.titre) + '</span><p>' + fr(x.recit) + '</p></div>' : ""; },
-  goLab: "📖 Lire le récit",
+  intro: b => { const x = scenCR(b.c) || {}; return [{ text: "Compte rendu. Je vais vous lire le récit d’une réunion. Écoutez sans prendre de notes, puis faites le compte rendu à " + (x.destinataire || "votre responsable") + "." }, { text: "Quatre temps : l’essentiel d’abord, les chiffres clés, les points ouverts, les suites.", id: "cr0" }, { text: "Touchez « Écouter le récit »." }]; },
+  brief: (b, second) => { const x = scenCR(b.c) || {}; return second ? [{ text: "Deuxième essai, de mémoire. Votre correction : " + ((b.r.fb1 && b.r.fb1.corriger) || "l’essentiel d’abord.") }, { text: "Touchez « Je suis prêt »." }] : [{ text: "Écoutez le récit : " + (x.titre || "la réunion") + "." }, { text: x.recit || "", hide: true }, { text: "À vous : le compte rendu à " + String(x.destinataire || "votre responsable").replace(/^Votre /, "votre ").replace(/^Vos /, "vos ") + ", en une minute trente, l’essentiel d’abord. Touchez « Je suis prêt »." }]; },
+  briefBox: b => { const x = scenCR(b.c); if (!x || b.r.bSecond) return ""; return b.r.noVoice && !b.r.briefOk ? '<div class="v20-recit"><span>Sans voix sur cet appareil : lisez une fois, le texte va disparaître</span><p>' + fr(x.recit) + '</p></div>' : '<div class="v20-ear"><span></span><b>' + (b.r.briefOk ? "À vous : le compte rendu." : "Écoutez le récit…") + '</b></div>'; },
+  goLab: "🎧 Écouter le récit",
   rec: b => { const x = scenCR(b.c) || {}; return { video: false, sec: 90, lab: "Compte rendu à " + (x.destinataire || "votre responsable"), txt: "L’essentiel · chiffres · points ouverts · suites", subj: x.titre }; },
   fbCtx: b => { const x = scenCR(b.c) || {}; return "compte rendu oral de 90 secondes, destiné à " + x.destinataire + ", d’une réunion dont voici le récit exact : « " + x.recit + " ». Il doit commencer par l’essentiel, donner les chiffres justes, les points ouverts et les suites datées. Détail à écarter, qui ne sert pas la décision : " + x.piege + " Toute erreur de chiffre ou de date est une faute. N’attends pas qu’il redise tout le récit."; }
 };
@@ -448,7 +458,7 @@ SPEC.attention = {
   fbCtx: b => { const x = scenCR(b.c, 7) || {}; return "reformulation orale (écoute active) d’une intervention qu’il vient d’entendre une seule fois, sans notes. Intervention exacte : « " + x.recit + " ». On attend : une formule de reformulation (« si je vous comprends bien »), les points clés fidèlement restitués, aucun avis personnel ajouté, une question de vérification à la fin."; }
 };
 // Deux connecteurs soutenus par séance, tirés du plan de l'orateur
-function conns(c) { const L = window.V16C ? V16C.CONNECTEURS : []; if (!L.length) return []; const i = ((c.n || 1) * 2) % L.length; return [L[i], L[(i + 1) % L.length]]; }
+function conns(c) { if (V9.connDuJour20) { try { const D = V9.connDuJour20(c); if (D && D.length) return D.slice(0, 3).map(x => [x.w, x.fl || x.f || "", x.ex || ""]); } catch (e) { } } const L = window.V16C ? V16C.CONNECTEURS : []; if (!L.length) return []; const i = ((c.n || 1) * 2) % L.length; return [L[i], L[(i + 1) % L.length]]; }
 function connBox(c) { const k = conns(c); if (!k.length) return ""; return '<div class="v15-conn"><span>Connecteurs du jour, à placer</span>' + k.map(x => '<p><b>' + fr(x[0]) + '</b> · ' + fr(x[1]) + '<i>« ' + fr(x[2]) + ' »</i></p>').join("") + '</div>'; }
 function voiceHtml(x) { return esc(x).replace(/\*([^*]+)\*/g, "<b>$1</b>").replace(/ \/\/ /g, ' <span class="pp">‖</span> ').replace(/ \/ /g, ' <span class="p">/</span> '); }
 function weekWords(c) { const P = P15(); const w = P.words.slice(-12); return w.length >= 3 ? w : K.WORDS.slice(0, 6).map(x => ({ m: x[0], def: x[1], ex: x[2] })); }
@@ -472,11 +482,12 @@ const PH = [["learn", "Apprendre"], ["do", "Faire"], ["fix", "Corriger"], ["redo
 const phIdx = ph => ({ learn: 0, quiz: 0, show: 0, brief: 1, heard: 1, do: 1, mem: 1, game: 1, dlg: 1, wait: 2, fix: 2, redo: 3, refix: 3, done: 4 })[ph] ?? 0;
 function fbHtml(fb, text, small) {
   if (!fb) return "";
-  return '<div class="v15-fb' + (small ? " small" : "") + '"><div class="v15-fb-top"><div class="v15-score s' + (fb.score >= 7 ? "hi" : fb.score >= 4 ? "mid" : "lo") + '"><b>' + fb.score + '</b><small>/10</small></div><p>' + fr(fb.verdict) + '</p></div>' +
+  return '<div class="v15-fb' + (small ? " small" : "") + '"><div class="v15-fb-top"><div class="v15-score s' + (fb.unheard ? "na" : fb.score >= 7 ? "hi" : fb.score >= 4 ? "mid" : "lo") + '"><b>' + (fb.unheard ? "—" : fb.score) + '</b><small>' + (fb.unheard ? "non noté" : "/10") + '</small></div><p>' + fr(fb.verdict) + '</p></div>' +
     (fb.parties && fb.parties.length ? '<ul class="v15-check">' + fb.parties.map(p => '<li class="' + (p.ok ? "ok" : "ko") + '"><span>' + (p.ok ? "✓" : "✗") + '</span><b>' + fr(p.n) + '</b>' + (p.note ? '<small>' + fr(p.note) + '</small>' : "") + (p.preuve ? '<q>' + fr(p.preuve) + '</q>' : "") + '</li>').join("") + '</ul>' : "") +
     (fb.force ? '<div class="v15-row ok"><span>Ce qui marche</span>' + fr(fb.force) + '</div>' : "") +
     (fb.corriger ? '<div class="v15-row fix"><span>À corriger</span><b>' + fr(fb.corriger) + '</b></div>' : "") +
-    (fb.dites ? '<div class="v15-row say"><span>Dites plutôt</span>« ' + fr(fb.dites) + ' »</div>' : "") +
+    (fb.position_orateur ? '<div class="v15-row"><span>Votre position</span>' + fr(fb.position_orateur) + '</div>' : "") +
+    (fb.modele && fb.modele.length ? '<div class="v21-model"><span>' + (fb.modeleEx ? "Exemple de réponse modèle, à adapter" : "Ce que vous auriez pu dire · la version modèle") + '</span><ol>' + fb.modele.map(p => '<li><b>' + fr(p.n) + '</b><p>' + fr(p.texte) + '</p></li>').join("") + '</ol></div>' : fb.dites ? '<div class="v15-row say"><span>Dites plutôt</span>« ' + fr(fb.dites) + ' »</div>' : "") +
     (text ? '<details class="v15-heard"><summary>Ce que j’ai entendu</summary><p>' + esc(text) + '</p></details>' : "") +
     (fb.partial ? '<p class="v15-note">Analyse partielle : une partie de vos paroles n’a pas été transcrite. Les parties manquantes ne sont pas comptées comme des fautes.</p>' : "") +
     (fb.local ? '<p class="v15-note">Correction automatique. Ouvrez l’application dans Claude pour la correction de votre coach.</p>' : "") + '</div>';
@@ -506,7 +517,9 @@ CARD.blk = function (c, info, cd) {
   if (ph === "heard") return h + heardHtml(b);
   if (ph === "dlg") return h + dlgHtml(b);
   if (ph === "wait") return h + '<div class="v15-wait"><span class="pulse"></span><b>Votre coach vous écoute…</b><small>' + fr((sp.parts ? "Il vérifie : " + sp.parts(b).map(p => p[0]).join(", ") + "." : "Calcul de votre score.")) + '</small></div>';
-  if (ph === "fix") return h + fbHtml(r.fb1, r.t1) + (c.express ? done15(r) : '<button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v15-redo">Refaire en corrigeant</button>');
+  if (ph === "fix" && r.fb1 && r.fb1.unheard) return h + fbHtml(r.fb1, "") + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v21-again1">🎙️ Recommencer</button>';
+  if (ph === "refix" && r.fb2 && r.fb2.unheard) return h + fbHtml(r.fb2, "") + '<button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v15-redo">🎙️ Recommencer le deuxième essai</button>' + done15(r);
+  if (ph === "fix") { const MO = r.fb1 && r.fb1.modele && r.fb1.modele.length; return h + fbHtml(r.fb1, r.t1) + (c.express && !MO ? done15(r) : '<button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v15-redo">' + (MO ? "🔁 Redire la version modèle" : "Refaire en corrigeant") + '</button>'); }
   if (ph === "refix" || ph === "done") return h + (r.fb2 ? '<h3 class="v15-h3">Deuxième essai</h3>' + fbHtml(r.fb2, r.t2, true) + progressLine(r) : "") + '<details class="v15-more"><summary>Premier essai</summary>' + fbHtml(r.fb1, r.t1, true) + '</details>' + done15(r);
   return h + '<div class="v15-wait"><span class="pulse"></span><b>Exercice en cours…</b></div>';
 };
@@ -536,6 +549,8 @@ const curBlk = () => { const c = S.cur; if (!inPack(c)) return null; const cs = 
 const BRIEF = b => !["memoire", "nego"].includes(b.kind);
 function briefLines(b, second) {
   const sp = b.spec, o = (second && sp.redoRec ? sp.redoRec(b) : recOf(b)) || {};
+  const MO = second && b.r.fb1 && b.r.fb1.modele && b.r.fb1.modele.length ? b.r.fb1.modele : null;
+  if (MO) return [{ text: "Deuxième essai : redites la version modèle, avec vos mots, dans le même ordre. Écoutez-la." }].concat(MO.map((p, i) => ({ text: (p.n ? p.n + ". " : "") + p.texte, id: "m" + i }))).concat([{ text: "À vous. Gardez les " + MO.length + " temps et appliquez la correction : " + ((b.r.fb1 && b.r.fb1.corriger) || "une conclusion nette.") + " Touchez « Je suis prêt »." }]);
   if (sp.brief) return sp.brief(b, second, o);
   const L = [];
   L.push({ text: second ? "Deuxième essai. Votre correction : " + ((b.r.fb1 && b.r.fb1.corriger) || "gardez la structure.") : "La consigne." });
@@ -553,28 +568,30 @@ function startBrief(b, second) {
   const L = briefLines(b, second), words = L.reduce((a, l) => a + nWords(l.text), 0);
   const ok = () => { if (r.bTok !== tok || r.ph !== "brief") return; r.briefOk = true; saveSess(); render(); };
   // Sans voix, le texte se lit à l'écran ; avec voix, le bouton s'active à la fin de la consigne (filet de sécurité)
-  setTimeout(ok, r.noVoice ? (b.kind === "attention" ? 45000 : 2500) : Math.round(words / 2.3 * 1000) + 5000);
+  setTimeout(ok, r.noVoice ? (b.kind === "attention" || b.kind === "cr" ? 45000 : 2500) : Math.round(words / 2.3 * 1000) + 5000);
   setTimeout(() => { if (r.bTok === tok && r.ph === "brief") coachSay(L, ok); }, 250);
 }
 function briefHtml(b) {
   const r = b.r, sp = b.spec, L = briefLines(b, r.bSecond).filter(l => !l.hide);
-  return '<div class="v20-brief">' + (sp.briefBox ? sp.briefBox(b) : "") + '<div class="v20-consigne"><span>' + (r.bSecond ? "Deuxième essai" : "La consigne") + '</span>' + L.map(l => '<p>' + fr(l.text) + '</p>').join("") + '</div></div>' +
+  const MO = r.bSecond && r.fb1 && r.fb1.modele && r.fb1.modele.length;
+  return '<div class="v20-brief">' + (sp.briefBox && !MO ? sp.briefBox(b) : "") + '<div class="v20-consigne' + (MO ? " v21-redire" : "") + '"><span>' + (MO ? "Redire la version modèle" : r.bSecond ? "Deuxième essai" : "La consigne") + '</span>' + L.map(l => '<p' + (l.id ? ' data-hl="' + l.id + '"' : "") + '>' + fr(l.text) + '</p>').join("") + '</div></div>' +
     '<button class="btn wide big-act2 v14-prim v20-ready' + (r.briefOk ? " ok" : "") + '" data-keep="1" data-noskip="1" data-act="v20-ready"' + (r.briefOk ? "" : ' disabled aria-disabled="true"') + '>' + (r.briefOk ? "✓ Je suis prêt" : "Écoutez la consigne…") + '</button>' +
     '<button class="link v20-again" data-act="v20-brief-again">🔊 Réécouter la consigne</button>';
 }
 const pendH = { f: null };
 function heard(b, text, o) {
   const r = b.r; r.heard = text; r.edited = false;
-  if (!nWords(text)) return Promise.resolve(text);
+  r.unheard = nWords(text) < 5;
   return new Promise(ok => {
     pendH.f = t => { pendH.f = null; ok(t); };
     r.ph = "heard"; saveSess(); render();
-    let left = 6; const tick = () => { if (!pendH.f || r.ph !== "heard") return; const ta = document.getElementById("v20-heard"); if (ta && (document.activeElement === ta || r.edited)) { const el = document.getElementById("v20-hc"); if (el) el.textContent = ""; return; } left--; const el = document.getElementById("v20-hc"); if (el) el.textContent = left > 0 ? "Analyse dans " + left + " s" : ""; if (left <= 0) { const f = pendH.f; if (f) f(r.heard); return; } setTimeout(tick, 1000); };
+    let left = 6; const tick = () => { if (!pendH.f || r.ph !== "heard" || r.unheard) return; const ta = document.getElementById("v20-heard"); if (ta && (document.activeElement === ta || r.edited)) { const el = document.getElementById("v20-hc"); if (el) el.textContent = ""; return; } left--; const el = document.getElementById("v20-hc"); if (el) el.textContent = left > 0 ? "Analyse dans " + left + " s" : ""; if (left <= 0) { const f = pendH.f; if (f) f(r.heard); return; } setTimeout(tick, 1000); };
     setTimeout(tick, 1000);
   });
 }
 function heardHtml(b) {
   const r = b.r;
+  if (r.unheard) return '<div class="v20-heard v21-unheard"><span>Je n’ai presque rien entendu</span><p>Le micro ou la dictée n’ont rien transmis. Écrivez votre réponse ci-dessous pour être analysé, ou recommencez.</p><textarea id="v20-heard" rows="6" aria-label="Votre réponse écrite" placeholder="Votre réponse, telle que vous l’auriez dite…">' + esc(r.heard || "") + '</textarea></div><button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v20-heard-ok">Analyser ma réponse</button><button class="btn ghost wide" data-keep="1" data-noskip="1" data-act="v21-heard-retry">🎙️ Recommencer</button>';
   return '<div class="v20-heard"><span>Voici ce que j’ai entendu</span><textarea id="v20-heard" rows="6" aria-label="Transcription, modifiable">' + esc(r.heard || "") + '</textarea><small>Un mot mal compris ? Corrigez-le : l’analyse portera sur ce texte. <b id="v20-hc">Analyse dans 6 s</b></small></div><button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v20-heard-ok">Analyser</button>';
 }
 document.addEventListener("input", e => { if (e.target && e.target.id === "v20-heard") { const b = curBlk(); if (b) { b.r.heard = e.target.value; b.r.edited = true; } } });
@@ -588,6 +605,9 @@ async function runDo(b, second) {
   if (res.cancelled) { r.ph = second ? "fix" : "learn"; saveSess(); render(); return; }
   // Voici ce que j'ai entendu : l'orateur peut corriger la transcription avant l'analyse
   res.text = await heard(b, res.text || "", o);
+  if (res.text === null || r.retry) { r.retry = false; r.unheard = false; startBrief(b, second); return; }
+  // Une prise non entendue (moins de 5 mots) n'est jamais notée
+  if (nWords(res.text) < 5) { const fb0 = { score: 0, unheard: true, verdict: "Prise non évaluée : je n’ai presque rien entendu.", parties: [], force: "", corriger: "Vérifiez le micro (ou écrivez votre réponse), puis recommencez.", dites: "", dire: "Je n’ai presque rien entendu. Vérifiez le micro, puis recommencez.", modele: [] }; if (second) { r.t2 = res.text; r.fb2 = fb0; r.ph = "refix"; } else { r.t1 = res.text; r.fb1 = fb0; r.ph = "fix"; } saveSess(); render(); coachSay([{ text: fb0.dire }]); return; }
   r.ph = "wait"; saveSess(); render();
   let extra = measures(res);
   const sec0 = (res.m && res.m.dur) || o.sec || 0, cov = sec0 > 10 ? nWords(res.text) / (sec0 * 2) : 1;
@@ -596,9 +616,10 @@ async function runDo(b, second) {
   if (cov < 0.5 && !r.edited) fb.partial = true;
   if (second) { r.t2 = res.text; r.fb2 = fb; r.ph = "refix"; } else { r.t1 = res.text; r.fb1 = fb; r.ph = "fix"; }
   record(b, fb, second); saveSess(); render();
-  coachSay([{ text: fb.dire || fb.corriger || fb.verdict }], () => { if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === r && r.ph !== "done") finishBlk(b); }, 2500); });
-  if (second || c.express) setTimeout(() => { const x = curBlk(); if (x && x.r === r && r.ph !== "done") finishBlk(b); }, 35000);
-  if (c.express && !second) { r.ph = "done"; saveSess(); render(); }
+  const MO = !second && fb.modele && fb.modele.length, auto = second || (c.express && !MO);
+  coachSay([{ text: fb.dire || fb.corriger || fb.verdict }].concat(MO ? [{ text: "Lisez la version modèle à l’écran, puis touchez « Redire la version modèle »." }] : []), () => { if (auto) setTimeout(() => { const x = curBlk(); if (x && x.r === r && r.ph !== "done") finishBlk(b); }, 2500); });
+  if (auto) setTimeout(() => { const x = curBlk(); if (x && x.r === r && r.ph !== "done") finishBlk(b); }, 35000);
+  if (c.express && !second && !MO) { r.ph = "done"; saveSess(); render(); }
 }
 function measures(res) {
   const a = [], m = res.m, B = res.body, g = res.grid;
@@ -833,7 +854,9 @@ window.addEventListener("click", e => {
       Dict.begin(); runDo(b, true); break;
     }
     case "v20-ready": { stop(); if (!b || b.r.ph !== "brief" || !b.r.briefOk) break; hush(); const sec = !!b.r.bSecond; try { beep(1, 880); } catch (_) { } if (b.kind !== "trac") Dict.begin(); runDo(b, sec); break; }
-    case "v20-brief-again": { stop(); if (!b || b.r.ph !== "brief") break; hush(); coachSay(briefLines(b, b.r.bSecond), () => { if (b.r.ph === "brief" && !b.r.briefOk) { b.r.briefOk = true; saveSess(); render(); } }); break; }
+    case "v20-brief-again": { stop(); if (!b || b.r.ph !== "brief") break; if ((b.kind === "cr" || b.kind === "attention") && !b.r.bSecond) { if ((b.r.againN || 0) >= 1) { toast("Une seule réécoute : c’est l’exercice d’écoute."); break; } b.r.againN = (b.r.againN || 0) + 1; } hush(); coachSay(briefLines(b, b.r.bSecond), () => { if (b.r.ph === "brief" && !b.r.briefOk) { b.r.briefOk = true; saveSess(); render(); } }); break; }
+    case "v21-again1": { stop(); if (!b) break; hush(); b.r.fb1 = null; b.r.t1 = ""; if (BRIEF(b)) startBrief(b, false); else { b.r.ph = "learn"; saveSess(); render(); } break; }
+    case "v21-heard-retry": { stop(); if (!b || b.r.ph !== "heard") break; const f = pendH.f; pendH.f = null; b.r.retry = true; if (f) f(null); break; }
     case "v20-heard-ok": { stop(); const ta = document.getElementById("v20-heard"); if (b && ta) { if (ta.value !== b.r.heard) b.r.edited = true; b.r.heard = ta.value; } if (pendH.f) pendH.f(b ? b.r.heard : ""); break; }
     case "v15-recall": { stop(); if (!b) break; hush(); Dict.begin(); memRecall(b); break; }
     case "v15-quiz": { stop(); if (!b) break; hush(); b.r.ph = "quiz"; saveSess(); render(); break; }

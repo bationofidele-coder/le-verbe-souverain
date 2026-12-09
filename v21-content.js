@@ -14,14 +14,14 @@ K.M.qem = {
   lit: "Matt Abrahams (Stanford, « Think Faster, Talk Smarter », 2023) recommande cette structure pour la parole spontanée ; elle reprend le cycle réflexif de Rolfe (2001). Un plan court appliqué vite vaut mieux qu’une improvisation sans plan."
 };
 K.M.refut = {
-  t: "La réfutation en 4 temps", long: "Thèse · Vous dites · Mais · Parce que · Donc", sec: 75,
+  t: "La réfutation en 4 temps", long: "Thèse · Reformuler · Réfuter · Prouver · Conclure", sec: 75,
   use: "Débattre, répondre à un contradicteur, défendre une position devant un panel.",
   parts: [
     ["Thèse", "Votre position, la vôtre, dès la première phrase.", "« Ma position : … »"],
-    ["Vous dites", "L’argument adverse, reformulé honnêtement.", "« Vous dites que… »"],
-    ["Mais", "Ce qui le fait tomber : la faille, la limite, l’oubli.", "« Mais… »"],
-    ["Parce que", "La preuve : un fait, un chiffre, un exemple.", "« Parce que… »"],
-    ["Donc", "La thèse redite, renforcée.", "« Donc… »"]
+    ["Reformuler", "L’argument adverse, reformulé honnêtement.", "« Vous dites que… »"],
+    ["Réfuter", "Ce qui le fait tomber : la faille, la limite, l’oubli.", "« Mais… »"],
+    ["Prouver", "La preuve : un fait, un chiffre, un exemple.", "« Parce que… »"],
+    ["Conclure", "La thèse redite, renforcée.", "« Donc… »"]
   ],
   end: "Ne restez jamais au milieu : la dernière phrase tranche, en votre faveur.",
   lit: "Toulmin (1958) : une thèse vaut par ses preuves et par sa réponse aux objections. Méta-analyses d’Allen (1991) et d’O’Keefe (1999) : exposer l’objection puis la réfuter convainc davantage qu’un discours à sens unique. Allen et al. (2002) : le débat entraîne la pensée critique."
