@@ -15,11 +15,13 @@ V9.ARTEFACT = ARTEFACT;
 let bundled = null;
 const bundledAudio = () => bundled || (bundled = fetch("audio/souffle.mp3", { cache: "force-cache" }).then(r => r.ok ? r.blob() : null).then(b => b && b.size > 20000 ? b : null).catch(() => null));
 V9.bundledAudio = bundledAudio;
+if (B) {
 const _own = B.ownAudio.bind(B);
 B.ownAudio = async function () { return (await _own()) || (await bundledAudio()); };
 // La musique suit le rythme : elle repart du début à chaque séance, sans boucle coupée
 const _play = B.play.bind(B);
 B.play = async function () { const ok = await _play(); if (ok && this.audio) { this.audio.loop = false; this.audio.volume = 1; this.audio.onended = () => { if (Y.on && Y.k === "souffle") Y.finish(true); }; } return ok; };
+}
 // Avec la musique disponible, la respiration n'attend plus YouTube : cercle + musique, partout, même hors ligne
 const _ystart = Y.start.bind(Y);
 Y.start = function (k, twin) {

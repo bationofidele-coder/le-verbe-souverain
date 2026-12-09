@@ -534,7 +534,7 @@ a.btn { text-decoration: none; }
 <script>
 // v21 · garde-fous posés avant tout le reste
 window.__LE = [];
-addEventListener("error", function (e) { var t = e.target, f = (t && t.src) || e.filename || ""; if (/\/v\d+[^/]*\.js/.test(f)) window.__LE.push(f.replace(/^.*\//, "").replace(/\?.*$/, "") + (e.lineno ? ":" + e.lineno : " (non chargé)")); }, true);
+addEventListener("error", function (e) { var t = e.target, f = String((t && t.src) || e.filename || ""), n = f.replace(/[?#].*$/, "").replace(/^.*\//, ""); if (/^v(9|1\d|2\d)(-[a-z]+)?\.js$/.test(n)) window.__LE.push(n + (e.lineno ? ":" + e.lineno : " (non chargé)") + (e.message ? " " + String(e.message).slice(0, 80) : "")); }, true);
 try { void navigator.serviceWorker; } catch (e) { try { Object.defineProperty(navigator, "serviceWorker", { value: undefined, configurable: true }); } catch (e2) { } }
 </script>
 <script>
@@ -6296,24 +6296,28 @@ boot();
 <script src="v21-content.js?v=21"></script>
 <script src="v21.js?v=21"></script>
 <script>
-// v21 · contrôle d'intégrité : toutes les couches doivent être là, à la bonne version
+// v21 · contrôle d'intégrité : seule une partie réellement absente déclenche l'alerte
 (function () {
   var need = ["V9", "V12C", "V15C", "V16C", "V17C", "V20V", "V20S", "Breath20", "__v21"], miss = need.filter(function (k) { return !window[k]; });
   if (window.V15C && !window.V15C.CTX21) miss.push("V15C.CTX21");
   if (!window.V9 || window.V9.version !== "21.0") miss.push("version " + (window.V9 && window.V9.version));
-  var bad = miss.concat(window.__LE || []);
-  window.__integrity = bad;
-  if (!bad.length) { try { sessionStorage.removeItem("vs-reload-21"); } catch (e) { } return; }
-  var again = false; try { again = sessionStorage.getItem("vs-reload-21") === "1"; sessionStorage.setItem("vs-reload-21", "1"); } catch (e) { again = true; }
-  if (!again) {
-    var go = function () { location.reload(); };
-    try { var sw = navigator.serviceWorker; if (sw && sw.getRegistration) { sw.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () { }); setTimeout(go, 3500); return; } } catch (e) { }
-    setTimeout(go, 300); return;
-  }
+  window.__integrity = miss;
+  if ((window.__LE || []).length) try { console.warn("Le Verbe Souverain · erreurs au chargement :", window.__LE); } catch (e) { }
+  var KEY = "vs-reload-21", flag = function (v) { try { if (v === undefined) return sessionStorage.getItem(KEY) === "1" || /vs21r/.test(window.name || ""); if (v) { sessionStorage.setItem(KEY, "1"); } else { sessionStorage.removeItem(KEY); } } catch (e) { } try { window.name = v ? "vs21r" : String(window.name || "").replace(/vs21r/g, ""); } catch (e) { } };
+  if (!miss.length) { flag(false); return; }
+  // Rechargement propre : on retire l'ancien mode hors ligne et ses caches, puis on recharge une copie neuve
+  var fresh = function () {
+    var done = function () { try { var u = new URL(location.href); u.searchParams.set("r", String(Date.now()).slice(-6)); location.replace(u.toString()); } catch (e) { location.reload(); } };
+    var jobs = [];
+    try { var sw = navigator.serviceWorker; if (sw && sw.getRegistrations) jobs.push(sw.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) { }
+    try { if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^vs-/.test(k); }).map(function (k) { return caches.delete(k); })); })); } catch (e) { }
+    Promise.all(jobs).catch(function () { }).then(done); setTimeout(done, 4000);
+  };
+  if (!flag()) { flag(true); fresh(); return; }
   var d = document.createElement("div"); d.className = "v21-broken"; d.setAttribute("role", "alert");
-  d.innerHTML = "<b>Mise à jour incomplète.</b> Une partie de l’application n’a pas été chargée : la séance risque d’être l’ancienne. Rechargez la page (Ctrl + Maj + R sur PC). <button type=\"button\">Recharger</button><small></small>";
-  d.querySelector("small").textContent = " Détail : " + bad.slice(0, 4).join(" · ");
-  d.querySelector("button").onclick = function () { try { sessionStorage.removeItem("vs-reload-21"); } catch (e) { } location.reload(); };
+  d.innerHTML = "<b>Mise à jour incomplète.</b> Une partie de l’application n’a pas été chargée. <button type=\"button\">Recharger proprement</button><small></small>";
+  d.querySelector("small").textContent = "Détail à me transmettre si cela persiste : " + miss.concat(window.__LE || []).slice(0, 5).join(" · ");
+  d.querySelector("button").onclick = function () { this.disabled = true; this.textContent = "Rechargement…"; fresh(); };
   document.body.insertBefore(d, document.body.firstChild);
 })();
 </script>
