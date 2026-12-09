@@ -306,7 +306,7 @@ const SPEC = {
     parts: b => K.M[cont(b.c, "methode").m].parts,
     guide: b => cont(b.c, "methode").guide,
     learn: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return subjBox("Votre sujet", x.sujet) + '<p class="v15-cap">Voici comment l’aborder, partie par partie :</p>' + partsBox(M.parts, x.guide, "g") + '<div class="v15-end"><span>Conclure</span>' + fr(M.end) + '</div>' + connBox(b.c) + litBox(M.lit); },
-    intro: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return [{ text: "Méthode du jour : " + M.t + ". " + M.long.replace(/·/g, ",") + ". " + M.use }, { text: "Votre sujet : " + x.sujet }].concat(M.parts.map((p, i) => ({ text: p[0] + ". " + x.guide[i], id: "g" + i }))).concat([{ text: M.end + " À vous : touchez Démarrer." }]); },
+    intro: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return [{ text: "Méthode du jour : " + M.t + ". " + M.parts.length + " temps : " + M.parts.map(p => p[0].replace(/\s*\?$/, "")).join(", ") + "." }, { text: "Votre sujet : " + x.sujet }, { text: "Lisez la réponse modèle à l’écran, partie par partie. Puis touchez Démarrer." }]; },
     rec: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return { video: true, sec: M.sec, title: M.t, subj: x.sujet, parts: M.parts.map(p => p[0]) }; },
     fbCtx: b => { const x = cont(b.c, "methode"), M = K.M[x.m]; return "discours selon la méthode « " + M.t + " » (" + M.long + ") sur le sujet : « " + x.sujet + " ». Durée visée " + M.sec + " s. Conclusion attendue : " + M.end + " Connecteurs du jour à placer : " + conns(b.c).map(k => k[1]).join(" ; ") + "."; }
   },
@@ -556,7 +556,8 @@ function briefLines(b, second) {
   L.push({ text: second ? "Deuxième essai. Votre correction : " + ((b.r.fb1 && b.r.fb1.corriger) || "gardez la structure.") : "La consigne." });
   if (o.ask) L.push({ text: "La question : " + o.ask });
   else if (o.subj && !second) L.push({ text: "Le sujet : " + o.subj });
-  if (o.parts && o.parts.length && !second) L.push({ text: "Dans cet ordre : " + o.parts.join(", puis ") + "." });
+  if (o.parts && o.parts.length && !second) L.push({ text: "Dans cet ordre : " + o.parts.map(x => String(x).replace(/\s*\?$/, "")).join(", puis ") + "." });
+  if (b.kind === "methode" && !second) { const k = conns(b.c); if (k.length) L.push({ text: "Placez au moins un connecteur du jour : " + k.map(x => x[0]).join(", ") + ". Et finissez net : " + K.M[cont(b.c, "methode").m].end }); }
   const sec = o.sec || (o.segs || []).filter(s => s.kind === "dire").reduce((a, s) => a + s.sec, 0);
   if (sec) L.push({ text: "Vous avez " + durDite(sec) + "." + (o.video && V9.camAllowedHere() ? " La caméra va s’ouvrir : touchez « Je commence » pour lancer la prise." : " Seul le micro écoutera.") });
   L.push({ text: "Touchez « Je suis prêt » quand vous l’êtes." });
@@ -585,14 +586,15 @@ function heard(b, text, o) {
   return new Promise(ok => {
     pendH.f = t => { pendH.f = null; ok(t); };
     r.ph = "heard"; saveSess(); render();
-    let left = 6; const tick = () => { if (!pendH.f || r.ph !== "heard" || r.unheard) return; const ta = document.getElementById("v20-heard"); if (ta && (document.activeElement === ta || r.edited)) { const el = document.getElementById("v20-hc"); if (el) el.textContent = ""; return; } left--; const el = document.getElementById("v20-hc"); if (el) el.textContent = left > 0 ? "Analyse dans " + left + " s" : ""; if (left <= 0) { const f = pendH.f; if (f) f(r.heard); return; } setTimeout(tick, 1000); };
+    if (!r.unheard) coachSay([{ text: "Voici ce que j’ai entendu. Corrigez un mot si besoin, sinon l’analyse part toute seule." }]);
+    let left = 10; const tick = () => { if (!pendH.f || r.ph !== "heard" || r.unheard) return; const ta = document.getElementById("v20-heard"); if (ta && (document.activeElement === ta || r.edited)) { const el = document.getElementById("v20-hc"); if (el) el.textContent = ""; return; } left--; const el = document.getElementById("v20-hc"); if (el) el.textContent = left > 0 ? "Analyse dans " + left + " s" : ""; if (left <= 0) { const f = pendH.f; if (f) f(r.heard); return; } setTimeout(tick, 1000); };
     setTimeout(tick, 1000);
   });
 }
 function heardHtml(b) {
   const r = b.r;
   if (r.unheard) return '<div class="v20-heard v21-unheard"><span>Je n’ai presque rien entendu</span><p>Le micro ou la dictée n’ont rien transmis. Écrivez votre réponse ci-dessous pour être analysé, ou recommencez.</p><textarea id="v20-heard" rows="6" aria-label="Votre réponse écrite" placeholder="Votre réponse, telle que vous l’auriez dite…">' + esc(r.heard || "") + '</textarea></div><button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v20-heard-ok">Analyser ma réponse</button><button class="btn ghost wide" data-keep="1" data-noskip="1" data-act="v21-heard-retry">🎙️ Recommencer</button>';
-  return '<div class="v20-heard"><span>Voici ce que j’ai entendu</span><textarea id="v20-heard" rows="6" aria-label="Transcription, modifiable">' + esc(r.heard || "") + '</textarea><small>Un mot mal compris ? Corrigez-le : l’analyse portera sur ce texte. <b id="v20-hc">Analyse dans 6 s</b></small></div><button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v20-heard-ok">Analyser</button>';
+  return '<div class="v20-heard"><span>Voici ce que j’ai entendu</span><textarea id="v20-heard" rows="6" aria-label="Transcription, modifiable">' + esc(r.heard || "") + '</textarea><small>Un mot mal compris ? Corrigez-le : l’analyse portera sur ce texte. <b id="v20-hc">Analyse dans 10 s</b></small></div><button class="btn wide big-act2 v14-prim" data-keep="1" data-noskip="1" data-act="v20-heard-ok">Analyser</button>';
 }
 document.addEventListener("input", e => { if (e.target && e.target.id === "v20-heard") { const b = curBlk(); if (b) { b.r.heard = e.target.value; b.r.edited = true; } } });
 async function runDo(b, second) {
@@ -760,8 +762,8 @@ V9.YTM.opts = function (k) { const o = _yopts(k); if (S.cur && S.cur.express) { 
 function introOf(b) {
   let L = b.spec.intro(b).slice();
   const o = recOf(b), film = o && o.video, P = P15();
-  if (b.cd.bi === 0 && P.next && P.next.n !== b.c.n && P.next.corriger) L.unshift({ text: "Rappel d’hier : " + P.next.corriger });
-  L = L.map(l => Object.assign({}, l, { text: String(l.text).replace(/Touchez Démarrer\.?/, BRIEF(b) && !b.spec.goLab ? "Touchez « Écouter la consigne »." : film ? "Touchez « Me filmer » : la caméra s’ouvrira, puis touchez « Je commence » quand vous êtes prêt." : b.kind === "memoire" ? "Touchez « Voir les mots »." : b.kind === "attention" ? "Touchez « Commencer la manche »." : b.kind === "nego" ? "Touchez « Commencer le dialogue »." : "Touchez « Parler » : seul le micro écoute.") }));
+  if (b.cd.bi === 0 && P.next && P.next.n !== b.c.n && P.next.corriger && P.next.k && P.next.k === b.kind + ":" + (b.cd.m || "")) L.unshift({ text: "Rappel de la dernière fois : " + P.next.corriger });
+  L = L.map(l => Object.assign({}, l, { text: String(l.text).replace(/touchez démarrer\.?/i, BRIEF(b) && !b.spec.goLab ? "Touchez « Écouter la consigne »." : film ? "Touchez « Me filmer » : la caméra s’ouvrira, puis touchez « Je commence » quand vous êtes prêt." : b.kind === "memoire" ? "Touchez « Voir les mots »." : b.kind === "attention" ? "Touchez « Commencer la manche »." : b.kind === "nego" ? "Touchez « Commencer le dialogue »." : "Touchez « Parler » : seul le micro écoute.") }));
   return L;
 }
 V9.SPEC15 = SPEC; V9.K15 = K; V9.plan15 = plan; V9.curBlk15 = curBlk; V9.hush15 = hush; V9.introOf15 = introOf; V9.REC15 = REC; V9.prepare15 = prepare; V9.Dict15 = Dict; V9.ask15 = ask; V9.P15 = P15; V9.PROFIL15 = PROFIL; V9.coachSay16 = (l, f) => coachSay(l, f);
@@ -789,7 +791,7 @@ async function finCoach(c) {
       sum = { progres: best ? best.t.toLowerCase() + " : " + (best.s2 ?? best.s1) + "/10." : "Vous avez fait l’échauffement complet.", corriger: worst && worst.corr ? worst.corr : "Remplacer chaque « euh » par un silence.", demain: worst ? "Refaire le bloc " + worst.t.toLowerCase() + " en appliquant la correction." : "Faire les trois blocs de demain." };
       sum.dire = "Bilan. Ce qui progresse : " + sum.progres + " À corriger en priorité : " + sum.corriger + " Demain : " + sum.demain;
     }
-    r.sum = sum; V.sum = sum; const P = P15(); P.next = { demain: sum.demain, corriger: sum.corriger, n: c.n }; saveProfile(); saveSess(); render();
+    r.sum = sum; V.sum = sum; const P = P15(); P.next = { demain: sum.demain, corriger: sum.corriger, n: c.n, k: (plan(c)[0] || []).join(":") + ((plan(c)[0] || []).length === 1 ? ":" : "") }; saveProfile(); saveSess(); render();
   }
   coachSay([{ text: r.sum.dire }]);
 }

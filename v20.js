@@ -338,7 +338,7 @@ CARD.conn20 = function (c) {
   }
   const rc = (r.rc || {})[it.id];
   h += (rc ? '<p class="v20-rcres ' + (rc.ok ? "good" : "bad") + '">' + (rc.ok ? "✓ Juste." : "C’était « " + fr(low1(it.rep)) + " ».") + '</p>' : "") +
-    '<div class="v20-word conn"><div class="v20-wtop"><span class="tag fam">' + (FAM_IC[it.f] || "") + " " + fr(it.fl) + '</span>' + (old ? '<span class="due">Révision</span>' : '<span class="new">Nouveau</span>') + '</div><h3>' + fr(it.w) + '</h3><p class="def">' + fr(it.def) + '</p><p class="constr"><b>Construction</b> ' + fr(it.constr) + '</p><p class="ex">« ' + fr(it.ex) + ' »</p><p class="piege"><b>Piège</b> ' + fr(it.piege) + '</p><button class="v14-spk" data-act="v20-say-c" aria-label="Écouter">🔊</button></div>';
+    '<div class="v20-word conn"><div class="v20-wtop"><span class="tag fam">' + (FAM_IC[it.f] || "") + " " + fr(it.fl) + '</span>' + (old ? '<span class="due">Révision</span>' : '<span class="new">Nouveau</span>') + '</div><h3>' + fr(it.w) + '</h3><p class="def">' + fr(it.def) + '</p><p class="ex">« ' + fr(it.ex) + ' »</p><details class="v21-more"><summary>Construction et piège</summary><p class="constr"><b>Construction</b> ' + fr(it.constr) + '</p><p class="piege"><b>Piège</b> ' + fr(it.piege) + '</p></details><button class="v14-spk" data-act="v20-say-c" aria-label="Écouter">🔊</button></div>';
   if (mots.length) h += '<div class="v20-chips"><span>Mots du jour</span>' + mots.map(m => '<i>' + fr(m.w) + '</i>').join("") + '</div>';
   h += exBox("conn", it, r);
   if ((r.v || {})[it.id]) h += '<button class="btn wide big-act2 v14-prim" data-keep="1" data-act="v20-next-w" data-k="conn">' + (r.i < L.length - 1 ? "Connecteur suivant" : "Terminer") + '</button>';

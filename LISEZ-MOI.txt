@@ -218,3 +218,34 @@ votre téléphone ou votre ordinateur.
    · « Passer » en haut de chaque étape, avec la raison (ennui, panne, manque de temps).
    · Interface : une couleur fine par module (souffle, forge, mots, connecteurs),
      sombre revu, testée au format Galaxy S23 et PC.
+
+16. VERSION 21 : SÉANCE FIABLE, STRUCTURER CHAQUE JOUR (AUDIT ARENA SÉVÈRE)
+   Quatre auditeurs (consignes 46, fluidité 46, pédagogie 46, robustesse 36 sur 100)
+   ont testé la v20 avec vos données réelles. Ce qui change :
+   · Chargement fiable : chaque fichier porte un numéro de version. Au démarrage,
+     l'application vérifie que toutes ses parties sont là ; sinon elle se recharge une
+     fois, puis affiche un bandeau rouge « Mise à jour incomplète ». Plus jamais
+     l'ancienne séance en silence. Hors ligne : le code est mis en cache en bloc par
+     version ; voix et images arrivent ensuite, en tâche de fond.
+   · Chaque jour, séance courte comprise : respiration, Forge (virelangues), mots,
+     connecteurs et « Structurer sa pensée ». Cinq contextes tournent :
+     lundi Question (PREP), mardi Discours (Monroe), mercredi Improvisation (Quoi ?
+     Et alors ? Et maintenant ?), jeudi Débat (réfutation en 5 temps : thèse, vous
+     dites, mais, parce que, donc), vendredi Réunion (compte rendu ou animation).
+   · L'analyse de l'expert garde votre position, puis donne LA VERSION MODÈLE de
+     votre prise de parole, partie par partie, construite sur vos idées, sans chiffre
+     inventé (« [votre chiffre] » s'il en manque un). Le deuxième essai devient
+     « Redire la version modèle » : le coach la lit en surlignant chaque partie.
+   · Compte rendu : le récit est DIT par le coach, texte caché, une seule réécoute.
+   · Un seul jeu de connecteurs par jour, le même dans la carte et dans les prises.
+   · Vidéo du maître dans l'application Claude : bouton « Ouvrir sur YouTube » ; le
+     minuteur ne part qu'au clic ; aucune vidéo n'est jamais validée sans vous.
+   · Respiration : musique 4-4-8 fournie (audio/souffle.mp3, 16 s par cycle, 10
+     cycles), calée sur le cercle. Votre propre audio reste prioritaire.
+   · Une prise où le micro n'a presque rien entendu n'est plus jamais notée : vous
+     pouvez écrire votre réponse ou recommencer.
+   · Fluidité : le retour de l'expert reste à l'écran jusqu'à « Continuer » ; bouton
+     « ‹ Retour » ; barre de progression avec les minutes restantes ; en-têtes
+     compactés sur téléphone ; construction et piège des connecteurs repliés.
+   · Vocabulaire : plus de révisions dues, moins de mots nouveaux ; la file ne
+     déborde plus.

@@ -14,7 +14,7 @@ K.M.qem = {
   lit: "Matt Abrahams (Stanford, « Think Faster, Talk Smarter », 2023) recommande cette structure pour la parole spontanée ; elle reprend le cycle réflexif de Rolfe (2001). Un plan court appliqué vite vaut mieux qu’une improvisation sans plan."
 };
 K.M.refut = {
-  t: "La réfutation en 4 temps", long: "Thèse · Reformuler · Réfuter · Prouver · Conclure", sec: 75,
+  t: "La réfutation en 5 temps", long: "Thèse · Reformuler · Réfuter · Prouver · Conclure", sec: 75,
   use: "Débattre, répondre à un contradicteur, défendre une position devant un panel.",
   parts: [
     ["Thèse", "Votre position, la vôtre, dès la première phrase.", "« Ma position : … »"],

@@ -72,6 +72,36 @@ try {
 } catch (e) { }
 
 // ---------------------------------------------------------------------
+// 5. Fluidité : le retour de l'expert reste à l'écran ; retour arrière ; progression
+// ---------------------------------------------------------------------
+const F = V9.Flow, _after21 = F.after.bind(F);
+const FB_SEL = "#main .v15-fb, #main .v21-model, #main .v15-qres, #main .v20-qres, #main .v20-quiz-res, #main .v20-mine small";
+F.after = function (ms) {
+  // Un retour à lire : pas de compte à rebours, la suite attend « Continuer »
+  if (!document.querySelector(FB_SEL)) return _after21(ms);
+  if (V9.YTM && V9.YTM.on) return;
+  const c = S.cur; if (!c || S.route !== "seance" || c.bilan) return;
+  const cards = buildCards(c), i = c.card || 0, nx = cards[i + 1]; if (!nx) return;
+  this.cancel(); this.i = i; this.n = c.n; this.until = 0; this.next = nx.t;
+  if (!this.el) { this.el = document.createElement("div"); this.el.id = "v13-flow"; this.el.setAttribute("role", "status"); document.body.appendChild(this.el); }
+  this.paint(); this.el.hidden = false; try { chime(); } catch (e) { }
+};
+const secOf = cd => Number(cd && cd.sec) || 0;
+function topBar() {
+  const c = S.cur, top = document.querySelector(".sess-top"); if (!top || !c || S.route !== "seance" || c.bilan) return;
+  let cs; try { cs = buildCards(c); } catch (e) { return; }
+  const i = c.card || 0, left = Math.max(1, Math.round(cs.slice(i).reduce((a, x) => a + secOf(x), 0) / 60));
+  let bar = document.getElementById("v21-prog");
+  if (!bar) { bar = document.createElement("div"); bar.id = "v21-prog"; top.insertAdjacentElement("afterend", bar); }
+  bar.innerHTML = (i > 0 ? '<button class="v21-back" data-act="v21-back" aria-label="Étape précédente">‹ Retour</button>' : "") + '<div class="v21-seg">' + cs.map((x, k) => '<i class="' + (k < i ? "d" : k === i ? "on" : "") + '"></i>').join("") + '</div><span>' + (i + 1) + ' / ' + cs.length + ' · reste ' + left + ' min</span>';
+  const w = document.querySelector("#main .v20-warn"); if (w && !w.dataset.seen) { w.dataset.seen = "1"; try { w.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { } }
+}
+const _render21 = render;
+render = function () { const r = _render21.apply(this, arguments); try { topBar(); } catch (e) { } return r; };
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-act="v21-back"]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const c = S.cur; if (!c || !(c.card > 0)) return; try { hush15(); } catch (_) { } try { F.cancel(); } catch (_) { } cardGo(c.card - 1, true); }, true);
+function hush15() { if (V9.hush15) V9.hush15(); }
+
+// ---------------------------------------------------------------------
 // 3. Le contexte isolé : aucune lecture risquée ne doit casser l'accueil
 // ---------------------------------------------------------------------
 try { navigator.serviceWorker; } catch (e) { try { Object.defineProperty(Navigator.prototype, "serviceWorker", { get: () => undefined, configurable: true }); } catch (_) { } }
