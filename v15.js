@@ -34,7 +34,7 @@ const voiceName = () => pref.get("v15voice") || "buttery";
 const claudeVoice = () => !!(C.tts && !C.ttsOff && voiceName() !== "device");
 const SS = window.speechSynthesis;
 let ttsGen = 0, batch = null;
-if (SS) {
+if (SS) try {
   const nSpeak = SS.speak.bind(SS), nCancel = SS.cancel.bind(SS);
   const fire = (u, ev) => { try { const f = ev === "end" ? u.onend : u.onerror; if (f) f.call(u, { type: ev }); } catch (e) { } };
   SS.speak = function (u) {
@@ -58,7 +58,7 @@ if (SS) {
     nCancel(); const g = ++ttsGen;
     queueMicrotask(() => { if (!batch && g === ttsGen && C.tts) C.tts.stop().catch(() => { }); });
   };
-}
+} catch (e) { }
 // Le coach parle par lignes, avec le surlignage de la ligne lue
 let sayTok = 0;
 function hl(id) { document.querySelectorAll(".v15-hl").forEach(e => e.classList.remove("v15-hl")); if (!id) return; const el = document.querySelector('[data-hl="' + id + '"]'); if (el) { el.classList.add("v15-hl"); try { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { } } }

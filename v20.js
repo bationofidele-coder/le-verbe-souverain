@@ -37,16 +37,19 @@ function dire(t) {
 V9.dire = dire;
 // Toute parole passe par la diction, quel que soit le chemin (voix Claude ou voix de l'appareil)
 const SS = window.speechSynthesis;
-if (SS) { const sp = SS.speak.bind(SS); SS.speak = function (u) { try { if (u && u.text) u.text = dire(u.text); } catch (e) { } return sp(u); }; }
+if (SS) try { const sp = SS.speak.bind(SS); SS.speak = function (u) { try { if (u && u.text) u.text = dire(u.text); } catch (e) { } return sp(u); }; } catch (e) { }
 let ttsPatched = false;
 function patchTTS() {
   const C = V9.C15; if (ttsPatched || !C || !C.tts || !C.tts.speak) return;
-  ttsPatched = true; const sp = C.tts.speak.bind(C.tts);
-  C.tts.speak = function (x, o) {
+  ttsPatched = true; const T0 = C.tts, sp = T0.speak.bind(T0);
+  const speak = function (x, o) {
     if (typeof x === "string") x = dire(x);
     else if (Array.isArray(x)) x = x.map(l => Object.assign({}, l, { text: dire(l.text) })).filter(l => l.text);
     return sp(x, Object.assign({ rate: 1 }, o || {}));
   };
+  // v21 : dans l'application Claude, l'objet voix est figé ; on l'enveloppe au lieu de le modifier
+  try { T0.speak = speak; if (T0.speak !== speak) throw new Error("figé"); }
+  catch (e) { const W = Object.create(T0); try { Object.defineProperty(W, "speak", { value: speak, writable: true, configurable: true }); ["stop", "onState", "onLine", "add"].forEach(k => { if (typeof T0[k] === "function") Object.defineProperty(W, k, { value: T0[k].bind(T0), writable: true, configurable: true }); }); C.tts = W; } catch (e2) { } }
 }
 patchTTS(); const tIv = setInterval(() => { patchTTS(); if (ttsPatched) clearInterval(tIv); }, 500); setTimeout(() => clearInterval(tIv), 30000);
 // Les voix enregistrées (mp3) ne jouent plus quand la voix Claude existe : une seule voix, naturelle
