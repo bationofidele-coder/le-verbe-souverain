@@ -2,7 +2,7 @@
 // Une salle d'entraînement à la parole : la séance s'enchaîne seule, on parle, le coach évalue.
 (function () {
 "use strict";
-const A = window.AC, VERSION = "22.0";
+const A = window.AC, VERSION = "22.1";
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SPEED = Number(window.__vsSpeed) || 1; // accélération réservée aux tests automatiques
@@ -63,7 +63,7 @@ const Voice = {
     try {
       if (C.tts) {
         if (Ear.on && Ear.mode === "claude") await Ear.stop();
-        await guard(C.tts.speak(text, { voice: P.voice }).catch(() => sleep(Math.min(6000, text.length * 55))));
+        await guard(C.tts.speak(text, { voice: P.voice, rate: 0.93 }).catch(() => sleep(Math.min(6000, text.length * 55))));
       } else if (this.natural()) {
         await guard(this.device(text));
       } else await guard(sleep(Math.min(5000, 900 + text.length * 45)));
@@ -75,7 +75,7 @@ const Voice = {
         speechSynthesis.cancel();
         const parts = String(text).match(/[^.!?;:]+[.!?;:]*/g) || [text];
         const v = this.best(); let i = 0;
-        const next = () => { if (i >= parts.length) return res(); const u = new SpeechSynthesisUtterance(parts[i++].trim()); u.lang = "fr-FR"; if (v) u.voice = v; u.rate = 1; u.onend = next; u.onerror = next; speechSynthesis.speak(u); };
+        const next = () => { if (i >= parts.length) return res(); const u = new SpeechSynthesisUtterance(parts[i++].trim()); u.lang = "fr-FR"; if (v) u.voice = v; u.rate = 0.95; u.onend = next; u.onerror = next; speechSynthesis.speak(u); };
         next(); setTimeout(res, 4000 + text.length * 90);
       } catch (e) { res(); }
     });
@@ -283,17 +283,17 @@ async function showFeedback(fb, kick, opts = {}) {
   await Voice.say(fb.force + " " + fb.faiblesse);
   if (fb.correction) await Voice.say((opts.label || "Dites plutôt") + " : " + fb.correction);
   if (!opts.noDefi) await Voice.say(fb.defi);
-  await wait(1200);
+  await wait(3000);
 }
 
 // ---------------------------------------------------------------- La séance
 const S = {};
 function newSession(express) {
   const dow = new Date().getDay();
-  Object.assign(S, { express, block: 0, inBlock: 0, spoke: 0, start: Date.now(), notes: [], hab: [], log: [], vireAcc: [], wordsUsed: 0, wordsTried: 0, connUsed: 0, best: null, firstNote: null, lastNote: null, day: A.plan[dow] });
+  Object.assign(S, { express, block: 0, inBlock: 0, spoke: 0, start: Date.now(), notes: [], hab: [], log: [], vireAcc: [], wordsUsed: 0, wordsTried: 0, connUsed: 0, todayWords: [], todayConn: null, best: null, firstNote: null, lastNote: null, day: A.plan[dow] });
   S.plan = express
-    ? [{ k: "check", t: "Vérification", min: 0.5 }, { k: "souffle", t: "Souffle", min: 1.3 }, { k: "vire", t: "Virelangues", min: 4.2 }, { k: "mots", t: "Mots", min: 1.5 }, { k: "conn", t: "Connecteurs", min: 1.8 }, { k: "prise", t: "Prise", min: 3.5 }]
-    : [{ k: "check", t: "Vérification", min: 0.5 }, { k: "souffle", t: "Souffle", min: 3 }, { k: "vire", t: "Virelangues", min: 10.5 }, { k: "video", t: "Vidéo", min: 6.5 }, { k: "mots", t: "Mots", min: 3 }, { k: "conn", t: "Connecteurs", min: 3.5 }, { k: "prise", t: "Prise", min: 4.5 }];
+    ? [{ k: "check", t: "Vérification", min: 0.7 }, { k: "souffle", t: "Souffle", min: 2 }, { k: "vire", t: "Virelangues", min: 5.5 }, { k: "mots", t: "Mots", min: 2.3 }, { k: "conn", t: "Connecteurs", min: 2.7 }, { k: "prise", t: "Prise", min: 5 }]
+    : [{ k: "check", t: "Vérification", min: 1 }, { k: "souffle", t: "Souffle", min: 4.5 }, { k: "vire", t: "Virelangues", min: 13 }, { k: "video", t: "Vidéo", min: 7.5 }, { k: "mots", t: "Mots", min: 5 }, { k: "conn", t: "Connecteurs", min: 5 }, { k: "prise", t: "Prise", min: 7 }];
 }
 async function run(express) {
   newSession(express); R.paused = R.skip = R.quit = false; R.running = true;
@@ -306,7 +306,7 @@ async function run(express) {
   try {
     for (S.block = 0; S.block < S.plan.length; S.block++) {
       topbar(); S.inBlock = 0;
-      try { await BLOCKS[S.plan[S.block].k](); } catch (e) { if (e instanceof Skip) { Voice.stop(); await Ear.stop(); continue; } throw e; }
+      try { if (S.block >= 2) await interlude(S.plan[S.block].k); await BLOCKS[S.plan[S.block].k](); } catch (e) { if (e instanceof Skip) { Voice.stop(); await Ear.stop(); continue; } throw e; }
       chime();
     }
     S.block = S.plan.length; topbar();
@@ -317,6 +317,24 @@ async function run(express) {
     Voice.stop(); await Ear.stop(); R.running = false; document.body.classList.remove("in", "paused"); stopMirror();
     if (R.quit) home();
   }
+}
+
+// Transition : on souffle, on dit où l'on va et pourquoi, sans se presser
+async function interlude(k) {
+  const ou = S.day.ou.toLowerCase();
+  const T = {
+    vire: ["Articuler", "Une bouche précise rend la pensée claire."],
+    video: ["Observer", "Regarder un maître, puis l'imiter aussitôt."],
+    mots: ["Les mots justes", "Des mots précis pour : " + ou + "."],
+    conn: ["Relier", "Enchaîner vos idées sans perdre le fil."],
+    prise: ["Tout rassembler", ou.charAt(0).toUpperCase() + ou.slice(1) + "."]
+  }[k];
+  if (!T) return;
+  screen({ cls: "night", kick: "Respirez", big: T[0], line: esc(T[1]) });
+  clip("c-in", 0.7); await wait(4000);
+  clip("c-out", 0.7); await wait(6000);
+  await Voice.say(T[0] + ". " + T[1]);
+  await wait(1500);
 }
 
 // 0. Vérification : on parle tout de suite, et chaque appareil est confirmé
@@ -346,8 +364,11 @@ async function bCheck() {
   rows[rows.length - 1] = ["Écoute", ok ? "ok" : "ko", ok ? "« " + r.text.slice(0, 40) + " »" : "Je n'ai rien entendu. Vérifiez que le micro choisi est le bon."];
   S.earOk = ok; S.spoke -= r.spoke;
   paint(ok ? "" : '<button class="go" id="go">Continuer quand même</button>');
-  if (ok) { await Voice.say("Je vous entends parfaitement. On commence."); await wait(600); }
+  if (ok) { await Voice.say("Je vous entends parfaitement."); await wait(600); }
   else { await Voice.say("Je ne vous entends pas encore. Vérifiez le micro, puis continuez."); await guardTap(); }
+  screen({ kick: "Le fil du jour", big: esc(S.day.ou), line: "Chaque exercice y prépare." });
+  await Voice.say("Le fil du jour : " + S.day.ou + ". Chaque exercice vous y prépare. Prenons notre temps.");
+  await wait(1500);
 }
 function level(stream, ms) {
   return new Promise(res => { try { unlockAudio(); const src = AC_ctx.createMediaStreamSource(stream), an = AC_ctx.createAnalyser(); an.fftSize = 512; src.connect(an); const d = new Float32Array(an.fftSize); let mx = 0; const t0 = Date.now(); const loop = () => { an.getFloatTimeDomainData(d); for (const x of d) mx = Math.max(mx, Math.abs(x)); if (Date.now() - t0 < ms) requestAnimationFrame(loop); else { src.disconnect(); res(mx); } }; loop(); } catch (e) { res(0); } });
@@ -358,7 +379,7 @@ function camFrame(stream) {
 
 // 1. Le souffle : les yeux fermés, la voix et la musique guident tout
 async function bSouffle() {
-  const cycles = S.express ? 4 : 10;
+  const cycles = S.express ? 5 : 12;
   screen({ cls: "night", kick: "Souffle 4-4-8", big: "Fermez les yeux.", line: "Laissez-vous guider par la voix." });
   await Voice.say("Installez-vous. Fermez les yeux. Je compte pour vous. Inspirez sur quatre, bloquez sur quatre, soufflez lentement sur huit.");
   screen({ cls: "night", html: '<div class="breath" id="br"><div class="orb"></div><div class="ph" id="ph">Inspirez</div></div>' });
@@ -401,9 +422,10 @@ async function bVire() {
     for (let i = 0; i < list.length; i++) {
       const v = list[i];
       await item(async () => {
-        S.inBlock = i * (REPS * SEC + 4) / 60; topbar();
+        S.inBlock = i * (REPS * SEC + 18) / 60; topbar();
         screen({ kick: "Virelangue " + (i + 1) + " / " + N + " · " + v.k, big: esc(v.t), bigCls: "vire", html: '<div class="reps">' + [1, 2, 3].map(r => '<i id="rp' + r + '"></i>').join("") + '</div>', ring: SEC + " s" });
-        if (!cont) await Voice.say(v.t);
+        if (!cont) { await Voice.say(v.t); await wait(1500); }
+        else { const ln = document.createElement("div"); ln.className = "line small"; ln.textContent = "Lisez-le une fois dans votre tête."; stage().appendChild(ln); await wait(5000); ln.remove(); }
         const t0 = Date.now();
         for (let r = 1; r <= REPS; r++) {
           const d = $("#rp" + r); if (d) d.className = "on";
@@ -412,6 +434,7 @@ async function bVire() {
           await wait(SEC * 1000, t => ring(1 - t / (SEC * 1000), Math.ceil(SEC - t / 1000) + " s"));
           if (!cont) await Ear.stop();
           if (d) d.className = "d";
+          if (r < REPS) { ring(1, "souffle"); await wait(4000); }
           if (cont && Ear.dropped) { Ear.dropped = false; Ear.on = false; }
         }
         const a = accuracy(Ear.since(t0), v.t);
@@ -419,7 +442,7 @@ async function bVire() {
         if (a) {
           const msg = a.acc >= 0.8 ? "Net. Bravo." : a.acc >= 0.5 ? "Presque. Mordez « " + a.miss.slice(0, 2).join(" », « ") + " »." : "Ralentissez : syllabe par syllabe.";
           const ln = document.createElement("div"); ln.className = "line flash"; ln.textContent = msg; stage().appendChild(ln);
-          if (!cont) await Voice.say(msg); else await wait(1500);
+          if (!cont) await Voice.say(msg); await wait(cont ? 2500 : 1200);
         } else await wait(400);
         P.used.push(v.t); P.used = P.used.slice(-30);
       });
@@ -487,7 +510,7 @@ async function wordTurn(w, recall, k) {
     r = await speakTurn({ sec: 25, kick: esc(w.m), big: consigne.replace(", en employant", ".<br>Employez") });
     ok = usedWord(r.text, w.m);
   }
-  if (ok) S.wordsUsed++;
+  if (ok) { S.wordsUsed++; S.todayWords.push(w.m); }
   const st = P.words[w.m] || { box: 0, last: today() };
   st.box = ok ? Math.min(BOX.length - 1, st.box + (recall ? 1 : 0)) : 0; st.last = today(); P.words[w.m] = st; save();
   screen({ kick: esc(w.m), big: ok ? "✓ Mot placé." : "On le reverra demain.", line: recall ? esc(w.d) : "« " + esc(w.ex) + " »" });
@@ -521,7 +544,7 @@ async function connCheck(r, c, sec, round) {
   }
 }
 async function bConn() {
-  const d = connOfDay(), seed = P.n;
+  const d = connOfDay(), seed = P.n; S.todayConn = d.a.c;
   screen({ kick: "Connecteurs · " + esc(d.label), big: "« " + esc(d.a.c) + " »", bigCls: "word", line: "Quatre manches. Parlez, je vérifie." });
   await Voice.say("Connecteurs. Objectif : " + d.label.toLowerCase() + ". Quatre manches.");
   if (!S.express) await item(async () => {
@@ -563,19 +586,24 @@ async function bPrise() {
   const parts = M.parts.map(p => p[0]), model = (su.g || []).map((l, i) => (parts[i] ? parts[i] + " : " : "") + l).join(" ");
   const chips = '<div class="chips">' + parts.map(p => '<span>' + esc(p) + '</span>').join('<i>›</i>') + '</div>';
   screen({ kick: "Prise · " + esc(day.ou), big: esc(su.s), html: chips, line: "Méthode " + esc(M.t) + "." });
-  await Voice.say(day.ou + ". Méthode " + M.t + ". Le sujet : " + su.s + " Quinze secondes pour préparer.");
-  screen({ kick: "Préparez dans votre tête", big: esc(su.s), html: chips, ring: "15 s" });
-  await wait(15000, t => ring(1 - t / 15000, Math.ceil(15 - t / 1000) + " s"));
+  const reuse = [S.todayWords[0], S.todayConn].filter(Boolean), PREP = S.express ? 30 : 45;
+  const reuseLine = reuse.length ? "Glissez : " + reuse.map(x => "« <b>" + esc(x) + "</b> »").join(" et ") + "." : "";
+  await Voice.say(day.ou + ". Méthode " + M.t + ". Le sujet : " + su.s + (reuse.length ? " Glissez-y ce que vous venez de travailler : " + reuse.join(", et ") + "." : "") + " Prenez " + PREP + " secondes pour préparer.");
+  screen({ kick: "Préparez dans votre tête", big: esc(su.s), html: chips, line: reuseLine, ring: PREP + " s" });
+  await wait(PREP * 1000, t => ring(1 - t / (PREP * 1000), Math.ceil(PREP - t / 1000) + " s"));
   await startMirror();
   try {
-    const r1 = await speakTurn({ sec: M.sec, kick: "Prise 1 · " + esc(M.t), big: esc(su.s), html: chips });
-    const fb1 = await coach({ consigne: day.ou + " : « " + su.s + " »", method: M.t + " (" + parts.join(", ") + "). " + M.fin, text: r1.text, spoke: r1.spoke, sec: M.sec, model, retry: "Refaites-la en suivant la version modèle." });
+    const r1 = await speakTurn({ sec: M.sec, kick: "Prise 1 · " + esc(M.t), big: esc(su.s), line: reuseLine, html: chips });
+    const fb1 = await coach({ consigne: day.ou + " : « " + su.s + " »", method: M.t + " (" + parts.join(", ") + "). " + M.fin + (reuse.length ? " Employer aussi : " + reuse.join(", ") + "." : ""), text: r1.text, spoke: r1.spoke, sec: M.sec, model, retry: "Refaites-la en suivant la version modèle." });
     S.firstNote = fb1.note;
     await showFeedback(fb1, "Le coach");
     if (model) {
       screen({ kick: "Version modèle", html: '<div class="model">' + (su.g || []).map((l, i) => '<p><b>' + esc(parts[i] || "") + '</b>' + esc(l) + '</p>').join("") + '</div>' });
       await Voice.say("Écoutez la version modèle. " + (su.g || []).join(" "));
+      await wait(2500);
     }
+    screen({ kick: "Prise 2", big: "Respirez. À vous, à votre rythme.", line: esc(fb1.defi) });
+    await Voice.say("Respirez. À vous, à votre rythme."); await wait(2000);
     const r2 = await speakTurn({ sec: M.sec, kick: "Prise 2 · encore mieux", big: esc(fb1.defi), html: chips });
     const fb2 = await coach({ consigne: "Deuxième essai, après correction. " + day.ou + " : « " + su.s + " ». Premier essai noté " + fb1.note + "/10. Défi donné : " + fb1.defi, method: M.t + " (" + parts.join(", ") + ")", text: r2.text, spoke: r2.spoke, sec: M.sec, retry: "Gardez ce niveau demain." });
     S.lastNote = fb2.note;
@@ -629,8 +657,8 @@ function paintHome() {
     '<section class="today"><div class="kick">Séance ' + (P.n + 1) + ' · ' + esc(day.ou) + '</div>' +
     '<h1>Aujourd\'hui, vous allez parler.</h1>' +
     '<p class="sub">Souffle, articulation, vidéo, mots, connecteurs. Puis la prise du jour : ' + esc(M.t) + (/[?.!]$/.test(M.t) ? "" : ".") + '</p>' +
-    '<button class="go big" id="start">Commencer · 30 min</button>' +
-    '<button class="go ghost" id="express">Séance express · 12 min</button></section>' +
+    '<button class="go big" id="start">Commencer · 40 à 45 min</button>' +
+    '<button class="go ghost" id="express">Séance express · 18 min</button></section>' +
     '<section class="stats"><div><b>' + streak + '</b><span>jour' + (streak > 1 ? "s" : "") + ' d\'affilée</span></div><div><b>' + min + '</b><span>min parlées en 7 jours</span></div><div><b>' + P.n + '</b><span>séance' + (P.n > 1 ? "s" : "") + '</span></div></section>' +
     (hab ? '<p class="focus">Votre point de travail : ' + esc(HAB[hab].replace("Demain : ", "")) + '</p>' : "") +
     '<footer class="foot"><button class="lnk" id="set">Voix : ' + esc(Voice.label()) + '</button><a class="lnk" href="classique.html">Version classique</a><span class="ver">Version ' + VERSION + '</span></footer>';
