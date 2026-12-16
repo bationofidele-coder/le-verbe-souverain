@@ -2,7 +2,7 @@
 // Une salle d'entraînement à la parole : la séance s'enchaîne seule, on parle, le coach évalue.
 (function () {
 "use strict";
-const A = window.AC, VERSION = "22.1";
+const A = window.AC, VERSION = "22.2";
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SPEED = Number(window.__vsSpeed) || 1; // accélération réservée aux tests automatiques
@@ -57,30 +57,40 @@ const Voice = {
   natural() { const v = this.best(); return !!v && this.score(v) >= 4; },
   ok() { return !!C.tts || this.natural(); },
   label() { if (C.tts) return "Voix Claude " + (CLAUDE_VOICES.find(v => v[0] === P.voice) || CLAUDE_VOICES[0])[1].toLowerCase(); const v = this.best(); return v ? v.name.replace(/Microsoft |Google /, "").replace(/ - .*| \(.*/, "") : "aucune"; },
+  gen: 0,
   async say(text) {
     if (!text) return;
     this.speaking = true;
     try {
-      if (C.tts) {
-        if (Ear.on && Ear.mode === "claude") await Ear.stop();
-        await guard(C.tts.speak(text, { voice: P.voice, rate: 0.93 }).catch(() => sleep(Math.min(6000, text.length * 55))));
-      } else if (this.natural()) {
-        await guard(this.device(text));
-      } else await guard(sleep(Math.min(5000, 900 + text.length * 45)));
+      for (let k = 0; k < 4; k++) {
+        const g = this.gen;
+        await this.once(text, g);
+        if (g === this.gen || !R.paused) break;
+        // Mise en pause pendant la phrase : on attend la reprise, puis on la redit
+        while (R.paused) { check(); await sleep(100); }
+      }
     } finally { this.speaking = false; }
   },
-  device(text) {
+  async once(text, g) {
+    if (C.tts) {
+      if (Ear.on && Ear.mode === "claude") await Ear.stop();
+      await guard(C.tts.speak(text, { voice: P.voice, rate: 0.93 }).catch(() => g === this.gen ? sleep(Math.min(6000, text.length * 55)) : null));
+    } else if (this.natural()) {
+      await guard(this.device(text, g));
+    } else await guard(sleep(Math.min(5000, 900 + text.length * 45)));
+  },
+  device(text, g) {
     return new Promise(res => {
       try {
         speechSynthesis.cancel();
         const parts = String(text).match(/[^.!?;:]+[.!?;:]*/g) || [text];
         const v = this.best(); let i = 0;
-        const next = () => { if (i >= parts.length) return res(); const u = new SpeechSynthesisUtterance(parts[i++].trim()); u.lang = "fr-FR"; if (v) u.voice = v; u.rate = 0.95; u.onend = next; u.onerror = next; speechSynthesis.speak(u); };
+        const next = () => { if (i >= parts.length || g !== this.gen) return res(); const u = new SpeechSynthesisUtterance(parts[i++].trim()); u.lang = "fr-FR"; if (v) u.voice = v; u.rate = 0.95; u.onend = next; u.onerror = next; speechSynthesis.speak(u); };
         next(); setTimeout(res, 4000 + text.length * 90);
       } catch (e) { res(); }
     });
   },
-  stop() { try { if (C.tts) C.tts.stop(); } catch (e) { } try { speechSynthesis.cancel(); } catch (e) { } }
+  stop() { this.gen++; try { if (C.tts) C.tts.stop(); } catch (e) { } try { speechSynthesis.cancel(); } catch (e) { } }
 };
 try { speechSynthesis.onvoiceschanged = () => paintHome(); } catch (e) { }
 
@@ -229,7 +239,8 @@ function topbar() {
 }
 
 // Un tour de parole : le coach écoute, l'apprenant parle
-async function speakTurn({ sec, kick, big, line, bigCls, html: extra = "", silenceEnd = 5000 }) {
+async function speakTurn({ sec, kick, big, line, bigCls, html: extra = "", silenceEnd }) {
+  const sil = silenceEnd || (sec >= 60 ? 9000 : 6500);
   check();
   const mode = Ear.mode;
   const html = extra + '<div class="mic' + (mode === "none" ? " off" : "") + '" id="mic"><i></i><i></i><i></i></div>';
@@ -245,13 +256,14 @@ async function speakTurn({ sec, kick, big, line, bigCls, html: extra = "", silen
   const fin = document.createElement("button"); fin.className = "go ghost"; fin.id = "fin"; fin.textContent = "J'ai fini"; stage().appendChild(fin);
   let done = false; fin.onclick = () => { done = true; };
   const t0 = Date.now(); beep(880, 120);
-  let el = 0;
+  let el = 0, warned = false;
   try {
     while (el < sec * 1000 && !done) {
       check(); await sleep(100); if (R.paused) continue; el += 100;
       ring(1 - el / (sec * 1000), Math.ceil(sec - el / 1000) + " s");
       const mic = $("#mic"); if (mic) mic.classList.toggle("live", Date.now() - Ear.heard < 900);
-      if (Ear.heard > t0 && el > sec * 400 && Date.now() - Ear.heard > silenceEnd) break;
+      if (Ear.heard > t0 && el > sec * 500 && Date.now() - Ear.heard > sil) break;
+      if (Ear.err === "micro" && !warned) { warned = true; const w = document.createElement("div"); w.className = "line small"; w.textContent = "Micro refusé. " + permHelp("Micro"); stage().appendChild(w); }
       if (Ear.dropped && mode === "claude") { Ear.dropped = false; Ear.on = false; }
     }
   } finally { await Ear.stop(); }
@@ -260,13 +272,17 @@ async function speakTurn({ sec, kick, big, line, bigCls, html: extra = "", silen
   if (text) S.spoke += spoke;
   return { text, spoke };
 }
-function guardTap(onTap) {
-  return guard(new Promise(res => {
-    const b = $("#go"); if (!b) return res();
-    const fire = () => { document.removeEventListener("keydown", key); onTap && onTap(); res(); };
-    const key = e => { if ((e.code === "Space" || e.code === "Enter") && !e.repeat) { e.preventDefault(); fire(); } };
-    b.onclick = fire; document.addEventListener("keydown", key);
-  }));
+async function guardTap(onTap) {
+  let key = null;
+  try {
+    await guard(new Promise(res => {
+      const b = $("#go"); if (!b) return res();
+      let fired = false;
+      const fire = () => { if (fired) return; fired = true; document.removeEventListener("keydown", key); onTap && onTap(); res(); };
+      key = e => { if ((e.code === "Space" || e.code === "Enter") && !e.repeat) { e.preventDefault(); fire(); } };
+      b.onclick = fire; document.addEventListener("keydown", key);
+    }));
+  } finally { if (key) document.removeEventListener("keydown", key); }
 }
 
 // Le retour du coach : force, faiblesse, correction, défi
@@ -286,6 +302,16 @@ async function showFeedback(fb, kick, opts = {}) {
   await wait(3000);
 }
 
+// ---------------------------------------------------------------- Écran allumé pendant la séance
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && "wakeLock" in navigator && !document.hidden) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); }
+    else if (!on && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+  } catch (e) { wakeLock = null; }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && R.running) keepAwake(true); });
+
 // ---------------------------------------------------------------- La séance
 const S = {};
 function newSession(express) {
@@ -296,7 +322,7 @@ function newSession(express) {
     : [{ k: "check", t: "Vérification", min: 1 }, { k: "souffle", t: "Souffle", min: 4.5 }, { k: "vire", t: "Virelangues", min: 13 }, { k: "video", t: "Vidéo", min: 7.5 }, { k: "mots", t: "Mots", min: 5 }, { k: "conn", t: "Connecteurs", min: 5 }, { k: "prise", t: "Prise", min: 7 }];
 }
 async function run(express) {
-  newSession(express); R.paused = R.skip = R.quit = false; R.running = true;
+  newSession(express); R.paused = R.skip = R.quit = false; R.running = true; keepAwake(true);
   document.body.classList.add("in");
   $("#app").innerHTML = '<header id="top"></header><main id="stage" class="stage"></main><footer id="ctl"><button id="b-pause">⏸ Pause</button><button id="b-skip">Passer ›</button><button id="b-quit" class="q">✕</button></footer>';
   $("#b-pause").onclick = () => { R.paused = !R.paused; $("#b-pause").textContent = R.paused ? "▶ Reprendre" : "⏸ Pause"; if (R.paused) Voice.stop(); document.body.classList.toggle("paused", R.paused); };
@@ -314,7 +340,7 @@ async function run(express) {
   } catch (e) {
     if (!(e instanceof Quit)) { console.error(e); }
   } finally {
-    Voice.stop(); await Ear.stop(); R.running = false; document.body.classList.remove("in", "paused"); stopMirror();
+    Voice.stop(); await Ear.stop(); R.running = false; keepAwake(false); document.body.classList.remove("in", "paused"); stopMirror();
     if (R.quit) home();
   }
 }
@@ -337,6 +363,14 @@ async function interlude(k) {
   await wait(1500);
 }
 
+function permHelp(kind) {
+  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent), app = window.matchMedia && matchMedia("(display-mode: standalone)").matches;
+  if (/iPhone|iPad/i.test(navigator.userAgent)) return "Réglages › Safari › " + kind + " : Autoriser.";
+  if (mobile) return "Chrome › Paramètres › Paramètres des sites › " + kind + " : autoriser ce site.";
+  if (app) return "Menu ⋯ de l'application › Autorisations du site › " + kind + " : Autoriser.";
+  return "Cadenas à gauche de l'adresse › " + kind + " : Autoriser.";
+}
+
 // 0. Vérification : on parle tout de suite, et chaque appareil est confirmé
 async function bCheck() {
   const rows = [];
@@ -346,16 +380,16 @@ async function bCheck() {
   if (!IN_CLAUDE && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
     rows.push(["Micro", "wait"]); rows.push(["Caméra", "wait"]); paint();
     try { const s = await guard(navigator.mediaDevices.getUserMedia({ audio: true })); const lv = await level(s, 900); s.getTracks().forEach(t => t.stop()); rows[1] = ["Micro", "ok", lv > 0.002 ? "le son arrive" : "branché"]; }
-    catch (e) { rows[1] = ["Micro", "ko", "Cliquez sur le cadenas à gauche de l'adresse, puis Micro : Autoriser."]; }
+    catch (e) { rows[1] = ["Micro", "ko", permHelp("Micro")]; }
     try { const v = await guard(navigator.mediaDevices.getUserMedia({ video: true })); const ok = await camFrame(v); v.getTracks().forEach(t => t.stop()); rows[2] = ["Caméra", ok ? "ok" : "ko", ok ? "image reçue" : "Aucune image : fermez les autres logiciels qui utilisent la caméra."]; S.cam = ok; }
-    catch (e) { rows[2] = ["Caméra", "ko", "Cliquez sur le cadenas, puis Caméra : Autoriser."]; S.cam = false; }
+    catch (e) { rows[2] = ["Caméra", "ko", permHelp("Caméra")]; S.cam = false; }
     paint();
   }
   const ear = Ear.mode;
   if (ear === "none") {
     rows.push(["Écoute", "ko", IN_CLAUDE ? "La dictée n'est pas proposée ici. Ouvrez l'application installée." : "Ouvrez l'application dans Chrome ou Edge pour que le coach vous entende."]);
     paint('<p class="line">Sans écoute, le coach ne peut pas évaluer. La séance reste guidée.</p><button class="go" id="go">Continuer</button>');
-    await guardTap(); return;
+    await guardTap(); return filDuJour();
   }
   rows.push(["Écoute", "wait"]); paint();
   await Voice.say("Bonjour Fidèle. Dites simplement : je suis prêt.");
@@ -366,6 +400,9 @@ async function bCheck() {
   paint(ok ? "" : '<button class="go" id="go">Continuer quand même</button>');
   if (ok) { await Voice.say("Je vous entends parfaitement."); await wait(600); }
   else { await Voice.say("Je ne vous entends pas encore. Vérifiez le micro, puis continuez."); await guardTap(); }
+  await filDuJour();
+}
+async function filDuJour() {
   screen({ kick: "Le fil du jour", big: esc(S.day.ou), line: "Chaque exercice y prépare." });
   await Voice.say("Le fil du jour : " + S.day.ou + ". Chaque exercice vous y prépare. Prenons notre temps.");
   await wait(1500);
@@ -465,7 +502,7 @@ async function bVideo() {
   await Voice.say("Vidéo du jour. Votre mission : " + v.mission);
   const url = "https://www.youtube.com/watch?v=" + v.id;
   if (IN_CLAUDE) {
-    screen({ kick: "Vidéo · " + esc(v.t), big: esc(v.mission), html: '<a class="go" id="yt" href="' + url + '" target="_blank" rel="noopener">▶ Ouvrir la vidéo</a><p class="line small">Regardez ' + Math.round(v.sec / 60) + ' minutes, puis revenez : je reprends seul.</p><button class="go ghost" id="go">J\'ai regardé</button>' });
+    screen({ kick: "Vidéo · " + v.t, big: esc(v.mission), html: '<a class="go" id="yt" href="' + url + '" target="_blank" rel="noopener">▶ Ouvrir la vidéo</a><p class="line small">Regardez ' + Math.round(v.sec / 60) + ' minutes, puis revenez : je reprends seul.</p><button class="go ghost" id="go">J\'ai regardé</button>' });
     await guard(new Promise(res => {
       let leftAt = 0;
       const vis = () => { if (document.hidden) leftAt = Date.now(); else if (leftAt && Date.now() - leftAt > 30000) fin(); };
@@ -474,8 +511,10 @@ async function bVideo() {
       $("#go").onclick = fin;
     }));
   } else {
-    screen({ kick: "Vidéo · " + esc(v.t), html: '<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&rel=0&end=' + v.sec + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title="' + esc(v.t) + '"></iframe></div><p class="line small"><b>' + esc(v.mission) + '</b></p>', ring: false });
-    await wait(v.sec * 1000 + 3000);
+    screen({ kick: "Vidéo · " + v.t, html: '<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&rel=0&end=' + v.sec + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title="' + esc(v.t) + '"></iframe></div><p class="line small"><b>' + esc(v.mission) + '</b></p><a class="lnk" href="' + url + '" target="_blank" rel="noopener">La vidéo ne démarre pas ? L\'ouvrir sur YouTube</a><button class="go ghost" id="go">J\'ai regardé</button>', ring: false });
+    let seen = false; $("#go").onclick = () => { seen = true; };
+    let t = 0; const lim = (v.sec + 90) * 1000;
+    while (!seen && t < lim) { check(); await sleep(100); if (!R.paused) t += 100; }
   }
   P.vid++; save();
   const q = await speakTurn({ sec: 40, kick: "Ce que vous avez observé", big: esc(v.q) });
@@ -501,19 +540,19 @@ async function wordTurn(w, recall, k) {
   const consigne = sit[0] + " " + sit[1] + ", en employant « " + w.m + " ».";
   screen({ kick: recall ? "Mot à retrouver" : "Mot nouveau", big: esc(w.m), bigCls: "word", line: recall ? "Sans aide : vous souvenez-vous de son sens ?" : esc(w.d) });
   await Voice.say(recall ? "Mot à retrouver : " + w.m + "." : w.m + ". " + w.d);
-  let r = await speakTurn({ sec: 30, kick: esc(w.m), big: esc(sit[0]) + " " + esc(sit[1]) + ".", line: "Placez « <b>" + esc(w.m) + "</b> »." });
+  let r = await speakTurn({ sec: 30, kick: w.m, big: esc(sit[0]) + " " + esc(sit[1]) + ".", line: "Placez « <b>" + esc(w.m) + "</b> »." });
   let ok = usedWord(r.text, w.m);
   S.wordsTried++;
   if (!ok && r.text) {
-    screen({ kick: esc(w.m), big: "Le mot n'est pas venu.", line: "Exemple : « " + esc(w.ex) + " »" });
+    screen({ kick: w.m, big: "Le mot n'est pas venu.", line: "Exemple : « " + esc(w.ex) + " »" });
     await Voice.say("Le mot n'est pas venu. Écoutez : " + w.ex + " À vous, encore une fois.");
-    r = await speakTurn({ sec: 25, kick: esc(w.m), big: consigne.replace(", en employant", ".<br>Employez") });
+    r = await speakTurn({ sec: 25, kick: w.m, big: consigne.replace(", en employant", ".<br>Employez") });
     ok = usedWord(r.text, w.m);
   }
   if (ok) { S.wordsUsed++; S.todayWords.push(w.m); }
   const st = P.words[w.m] || { box: 0, last: today() };
   st.box = ok ? Math.min(BOX.length - 1, st.box + (recall ? 1 : 0)) : 0; st.last = today(); P.words[w.m] = st; save();
-  screen({ kick: esc(w.m), big: ok ? "✓ Mot placé." : "On le reverra demain.", line: recall ? esc(w.d) : "« " + esc(w.ex) + " »" });
+  screen({ kick: w.m, big: ok ? "✓ Mot placé." : "On le reverra demain.", line: recall ? esc(w.d) : "« " + esc(w.ex) + " »" });
   await Voice.say(ok ? (recall ? "Bien retrouvé. " + w.d : "Mot placé. Il est à vous.") : "On le reverra demain.");
   await wait(600);
 }
@@ -545,7 +584,7 @@ async function connCheck(r, c, sec, round) {
 }
 async function bConn() {
   const d = connOfDay(), seed = P.n; S.todayConn = d.a.c;
-  screen({ kick: "Connecteurs · " + esc(d.label), big: "« " + esc(d.a.c) + " »", bigCls: "word", line: "Quatre manches. Parlez, je vérifie." });
+  screen({ kick: "Connecteurs · " + d.label, big: "« " + esc(d.a.c) + " »", bigCls: "word", line: "Quatre manches. Parlez, je vérifie." });
   await Voice.say("Connecteurs. Objectif : " + d.label.toLowerCase() + ". Quatre manches.");
   if (!S.express) await item(async () => {
     const s = pick(A.affirmations, seed);
@@ -585,7 +624,7 @@ async function bPrise() {
   const day = S.day, M = A.methodes[day.m], subs = A.sujets[day.m] || A.sujets.prep, su = subs[P.n % subs.length];
   const parts = M.parts.map(p => p[0]), model = (su.g || []).map((l, i) => (parts[i] ? parts[i] + " : " : "") + l).join(" ");
   const chips = '<div class="chips">' + parts.map(p => '<span>' + esc(p) + '</span>').join('<i>›</i>') + '</div>';
-  screen({ kick: "Prise · " + esc(day.ou), big: esc(su.s), html: chips, line: "Méthode " + esc(M.t) + "." });
+  screen({ kick: "Prise · " + day.ou, big: esc(su.s), html: chips, line: "Méthode " + esc(M.t) + "." });
   const reuse = [S.todayWords[0], S.todayConn].filter(Boolean), PREP = S.express ? 30 : 45;
   const reuseLine = reuse.length ? "Glissez : " + reuse.map(x => "« <b>" + esc(x) + "</b> »").join(" et ") + "." : "";
   await Voice.say(day.ou + ". Méthode " + M.t + ". Le sujet : " + su.s + (reuse.length ? " Glissez-y ce que vous venez de travailler : " + reuse.join(", et ") + "." : "") + " Prenez " + PREP + " secondes pour préparer.");
@@ -593,7 +632,7 @@ async function bPrise() {
   await wait(PREP * 1000, t => ring(1 - t / (PREP * 1000), Math.ceil(PREP - t / 1000) + " s"));
   await startMirror();
   try {
-    const r1 = await speakTurn({ sec: M.sec, kick: "Prise 1 · " + esc(M.t), big: esc(su.s), line: reuseLine, html: chips });
+    const r1 = await speakTurn({ sec: M.sec, kick: "Prise 1 · " + M.t, big: esc(su.s), line: reuseLine, html: chips });
     const fb1 = await coach({ consigne: day.ou + " : « " + su.s + " »", method: M.t + " (" + parts.join(", ") + "). " + M.fin + (reuse.length ? " Employer aussi : " + reuse.join(", ") + "." : ""), text: r1.text, spoke: r1.spoke, sec: M.sec, model, retry: "Refaites-la en suivant la version modèle." });
     S.firstNote = fb1.note;
     await showFeedback(fb1, "Le coach");
@@ -650,7 +689,7 @@ function paintHome() {
   const h = $("#home"); if (!h || R.running) return;
   const day = A.plan[new Date().getDay()], M = A.methodes[day.m];
   const wk = P.hist.filter(x => daysBetween(x.d, today()) < 7), min = Math.round(wk.reduce((a, x) => a + x.spoke, 0) / 60);
-  const streak = (() => { let s = 0, d = today(); const set = new Set(P.hist.map(x => x.d)); if (!set.has(d)) { const y = new Date(); y.setDate(y.getDate() - 1); d = y.toISOString().slice(0, 10); } while (set.has(d)) { s++; const x = new Date(d + "T12:00"); x.setDate(x.getDate() - 1); d = x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); } return s; })();
+  const streak = (() => { let s = 0, d = today(); const set = new Set(P.hist.map(x => x.d)); if (!set.has(d)) { const y = new Date(); y.setDate(y.getDate() - 1); d = y.getFullYear() + "-" + String(y.getMonth() + 1).padStart(2, "0") + "-" + String(y.getDate()).padStart(2, "0"); } while (set.has(d)) { s++; const x = new Date(d + "T12:00"); x.setDate(x.getDate() - 1); d = x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); } return s; })();
   const hab = habits()[0];
   h.innerHTML =
     '<div class="brand"><span class="mark">V</span><div><b>Le Verbe Souverain</b><small>Académie de la parole</small></div></div>' +
